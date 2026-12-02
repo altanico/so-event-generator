@@ -2,6 +2,14 @@
 
 ## Next build
 
+- [ ] **CAP anchor (fix) defined like in the manual** (staff 2 Dec, manual: "Il Fix (anchor) di ingresso può essere individuato tramite coordinate Lat/long, una radioassistenza, un punto geografico, un incrocio di radiali"): in the CAP card a field **"Fix"** with search, like the route points:
+  - **existing point / radio aid**: fixes, VOR / TACAN / NDB, VRP and military points from the nav data (`NAV.pts`, `navRes`), list while typing (e.g. "GIP" → GIPUK, "GHE" → GHE VOR/TACAN);
+  - **coordinates** typed in the usual forms (`4530N01230E`, `45 30 N 012 30 E`, `45.5 12.5`);
+  - **radial / distance** from a radio aid (`GHE 270/25` or `GHE R270 D25`);
+  - **radial intersection** of two radio aids (`GHE R270 / ISA R180`);
+  - **geographic point**: a place name from the existing point data (towns / reporting points already in the data, no new source);
+  - the chosen form is kept and written in the outputs (GCI phrase "BARCAP OVER GIPUK…", "OVER GHE 270/25", SPINS, masterplan table, kneeboard) with the coordinates in brackets; dragging the anchor on the map or "Sposta" turns it back into coordinates (or snaps to a point / aid when dropped on it); an invalid text → message, nothing moved.
+  - Test (GIPUK; GHE 270/25 → position 25 NM on the 270 radial (magnetic); two-radial intersection; coordinates; outputs carry the fix name; drag → coordinates).
 - [ ] **Bug – CAP drawn with the anchor in the centre of a turn** (staff 2 Dec, screenshot CAP UMBRA + holding-pattern figure): `capLoop` builds the racetrack around the axis anchor → far end, so the anchor ends up in the middle of the end semicircle. Draw it like a **holding with the anchor as the holding fix**: the inbound leg runs along the inbound track and **ends on the anchor**; the turn starts at the anchor; the outbound leg is parallel, on the **left** of the inbound leg for left turns and on the **right** for right turns; leg length = the CAP leg, width as today.
   - Also: `holdRing` always orients the arrows for left turns, so a CAP set to right turns gets arrows in the wrong direction – arrows must follow the chosen turn.
   - The ◆ rotation handle goes at the far end of the inbound leg (on the inbound track, leg length before the fix), so it lies on the line through the fix; same drawing on the map, PDF / slide maps and the public page.
