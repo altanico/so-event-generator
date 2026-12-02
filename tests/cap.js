@@ -40,5 +40,22 @@ if(!/inbound 090 deg M,\s+leg 20 NM, right turns/.test(kb.replace(/\n/g,' '))) f
 await page.goto(ENV.BASE+'/index.html'); await page.waitForTimeout(1200); await page.evaluate(()=>{ APP.S=APP.newScenario(); APP.renderAll(); }); await page.click('[data-kind="free"]');
 await page.evaluate(()=>{ const F=APP.FREE(); F.mis='CALIB'; F.calChk=['CILS']; F.flights=[]; F.areas=null; F.built=0; F.step=2; APP.renderAll(); }); await page.click('[data-calad="LIPS"]'); await page.click('.b.primary[data-fstep="3"]'); await page.waitForTimeout(800);
 if(await page.evaluate(()=>APP.capCan())||await page.$('[data-mapwin="cap"]')) fail.push('CAP tool in a calibration mission');
+// v1.39: stations from phase 1 (event with AEW + "CAP in volo"): generated straight away, editable, used by the CAP flight at Adattamento
+await page.goto(ENV.BASE+'/index.html'); await page.waitForTimeout(1200);
+const st=await page.evaluate(()=>{ const o={f:[]}; APP.S=APP.newScenario(); APP.S.kind='internal'; APP.setTheatre('NE'); APP.setEvents(['AEW']); APP.S.variants.AEW={launch:['CAP']}; APP.renderAll();
+  const l=APP.capList(); if(l.length!==1||!l[0].st) o.f.push('no station in phase 1 '+l.length); if(!document.querySelector('[data-mapwin="cap"]')) o.f.push('no CAP tool in phase 1');
+  const k=l[0]&&l[0].ckey; APP.capSet(k,{pos:[45.9,12.3], inb:APP.trueOf(270)}); const a=APP.capList()[0]; if(a.pts[0].join()!=='45.9,12.3'||APP.magOf(a.cap.inbound)!==270) o.f.push('station edit');
+  APP.S.custom=[]; APP.S.resMode='auto'; APP.generateGeneric(); APP.S.roster={pilots:[],controllers:[]}; APP.parseLines('2x EF-2000\n1x G550 CAEW'); APP.tailor();
+  const caps=APP.S.t.airspace.filter(x=>x.type==='CAP'), dca=APP.S.t.flights.find(f=>f.task==='DCA');
+  if(caps.length!==1||caps[0].ckey!==k||caps[0].flight!==(dca&&dca.id)||caps[0].pts[0].join()!=='45.9,12.3') o.f.push('station at Adattamento '+JSON.stringify(caps.map(x=>[x.ckey,x.flight,x.pts])));
+  APP.capDel(k); if(APP.S.t.airspace.some(x=>x.type==='CAP'&&x.ckey===k)) o.f.push('station delete'); APP.tailor(); if(APP.S.capMan.add.some(c=>c.st)) o.f.push('station regenerated after delete');
+  // the variant off: no station
+  APP.S=APP.newScenario(); APP.S.kind='internal'; APP.setTheatre('NE'); APP.setEvents(['CAS']); APP.renderAll(); if(APP.capList().length||APP.capForeseen()) o.f.push('station without CAP in the event');
+  return o; });
+fail.push(...st.f);
+// simple combat missions: the tool is there (manual CAP)
+await page.evaluate(()=>{ APP.S=APP.newScenario(); APP.renderAll(); }); await page.click('[data-kind="free"]');
+await page.evaluate(()=>{ const F=APP.FREE(); F.mis='STRIKE'; F.sub=''; F.rr=true; F.flights=[]; F.areas=null; F.built=0; APP.S.fpl=null; F.step=2; APP.renderAll(); }); await page.click('.b.primary[data-fstep="3"]'); await page.waitForTimeout(800);
+if(!(await page.$('[data-mapwin="cap"]'))) fail.push('no CAP tool in a simple Strike mission');
 if(errs.length) fail.push(...errs);
 console.log(fail.length?'FAIL\n'+fail.join('\n'):'PASS cap'); await b.close(); process.exit(fail.length?1:0);})();

@@ -2982,32 +2982,50 @@ const CAP_DESC = { BarCAP: 'Barrier CAP on the threat axis, protects an airspace
 const CAP_TASKS = ['DCA', 'OCA', 'ESCORT', 'QRA', 'SMI'], CAP_TYPES = ['BarCAP', 'TarCAP', 'HAVCAP', 'ResCAP', 'DCA CAP'];
 const fKey = f => f ? String(f.cs0 || f.cs || f.id) : '';
 function capManApply(t) { if (!t) return; const M = S.capMan || {}, mods = M.mods || {};
-  t.airspace = t.airspace.filter(a => !(a.type === 'CAP' && a.add));
+  t.airspace = t.airspace.filter(a => !(a.type === 'CAP' && a.add)).concat(t.capHidden || []); t.capHidden = []; // generated CAPs replaced by a station come back here, so the function can run again
   t.airspace.filter(a => a.type === 'CAP').forEach((a, i) => { const f = t.flights.find(x => x.id === a.flight); a.ckey = f ? 'F:' + fKey(f) : 'N:' + i; const m = mods[a.ckey]; if (!m || !a.gen) a.gen = { pos: a.pts[0].slice(), alt: a.alt, capType: a.capType || null, flight: a.gen ? a.gen.flight : a.flight };
     if (!m) { a.man = false; a.manInb = a.manLeg = a.manTurn = null; a.flight = a.gen.flight; return; }
     a.pts = [(m && m.pos ? m.pos : a.gen.pos).slice()]; a.alt = m && m.alt ? m.alt : a.gen.alt; a.capType = (m && m.capType) || a.gen.capType || a.capType;
     if (m && m.fk !== undefined) { const g = t.flights.find(x => fKey(x) === m.fk); a.flight = g ? g.id : null; } else a.flight = a.gen.flight;
     a.manInb = m && m.inb != null ? m.inb : null; a.manLeg = m && m.leg ? m.leg : null; a.manTurn = m && m.turn ? m.turn : null; a.man = !!m; });
-  (M.add || []).forEach(c => { const g = c.fk && t.flights.find(x => fKey(x) === c.fk);
-    t.airspace.push({ id: c.id, type: 'CAP', name: c.name, pts: [c.pos.slice()], alt: c.alt, capType: c.capType, flight: g ? g.id : null, add: 1, man: 1, ckey: 'A:' + c.id, manInb: c.inb != null ? c.inb : null, manLeg: c.leg || null, manTurn: c.turn || null }); }); }
-const capOf = key => S.t && S.t.airspace.find(a => a.type === 'CAP' && a.ckey === key);
-function capRefresh() { if (!S.t) return; capManApply(S.t); fitAirspace(S.t); applyGCI(S.t); save(); drawMap(); renderMapTools(); if (TAB !== 'scenario' || isFree()) renderPanel(); }
+  // CAP stations (placed or generated in phase 1, staff 2 Dec): a station without a chosen flight takes the flight of a generated CAP, in order; that generated CAP is dropped
+  const fi = id => t.flights.findIndex(f => f.id === id), pool = t.airspace.filter(a => a.type === 'CAP' && !a.man && a.flight).sort((a, b) => fi(a.flight) - fi(b.flight)), ent = (M.add || []).filter(c => !c.st || capForeseen()).map(c => ({ c, g: c.fk && c.fk !== '-' ? t.flights.find(x => fKey(x) === c.fk) : null }));
+  ent.forEach(e => { if (!e.g && e.c.st && !e.c.fk) { const a = pool.find(x => !ent.some(y => y.g && y.g.id === x.flight)); if (a) { e.g = t.flights.find(x => x.id === a.flight); pool.splice(pool.indexOf(a), 1); } } });
+  const cov = new Set(ent.filter(e => e.g).map(e => e.g.id)), hid = a => a.type === 'CAP' && !a.add && !a.man && cov.has(a.flight); t.capHidden = t.airspace.filter(hid); t.airspace = t.airspace.filter(a => !hid(a));
+  ent.forEach(({ c, g }) => {
+    t.airspace.push({ st: c.st || 0, id: c.id, type: 'CAP', name: c.name, pts: [c.pos.slice()], alt: c.alt, capType: c.capType, flight: g ? g.id : null, add: 1, man: 1, ckey: 'A:' + c.id, manInb: c.inb != null ? c.inb : null, manLeg: c.leg || null, manTurn: c.turn || null }); }); }
+const FREE_CAPM = ['CAS', 'STRIKE', 'ID', 'AEW', 'MAR', 'CSAR'];
+function capForeseen() { if (!S || !S.kind) return false; if (isFree()) return FREE_CAPM.includes(FREE().mis); if (!thChosen()) return false;
+  const ids = evIds(); return (ids.includes('ID') && varOn('ID', 'launch', 'CAP')) || (ids.includes('AEW') && varOn('AEW', 'launch', 'CAP')) || PROF().tasks.has('DCA'); }
+// a CAP station is generated straight away when the mission foresees a CAP (events: from phase 1; simple missions: when a DCA / OCA / escort flight is in the package)
+function capEnsure() { if (!capForeseen()) return; S.capMan = S.capMan || { mods: {}, add: [] }; const M = S.capMan; M.add = M.add || []; M.mods = M.mods || {};
+  if (M.auto === false || M.add.some(c => c.st)) return; let pos, fk = '', ty;
+  if (isFree()) { if (!S.t) return; const fl = S.t.flights.find(f => ['DCA', 'OCA', 'ESCORT'].includes(f.task)); if (!fl) return; const z = freeZones()[0], b = ap(fl.base);
+    pos = z && z.poly ? centroid(z.poly) : b; if (!pos) return; fk = fKey(fl); ty = capTypeFor(S.t); }
+  else { if (S.t) return; const g = geom(); pos = dest(g.front, g.dir, 45); /* events: generated in phases 1–2, before the flights exist */ ty = evIds().includes('AEW') ? 'HAVCAP' : 'BarCAP'; }
+  M.add.push({ id: 'CAPS' + Date.now().toString(36).slice(-5), name: `CAP ${pick(WORDS)}`, pos: pos.map(v => +v.toFixed(4)), alt: 'FL250-FL350', capType: ty, inb: null, leg: 15, turn: 'LEFT', fk, st: 1 }); }
+// stations before the flights exist (phases 1–2): drawn and edited like the CAPs of the scenario, oriented towards the threat unless set by hand
+function capStationsAir() { if (!capForeseen()) return []; const g = geom(); return ((S.capMan && S.capMan.add) || []).map(c => { const inb = c.inb != null ? c.inb : Math.round(bearing(c.pos, g.redC));
+  return { type: 'CAP', st: c.st || 0, name: c.name, pts: [c.pos.slice()], alt: c.alt, capType: c.capType, flight: null, add: 1, man: 1, ckey: 'A:' + c.id, manInb: c.inb != null ? c.inb : null, cap: { inbound: inb, leg: c.leg || 15, turn: c.turn || 'LEFT', hot: inb } }; }); }
+const capList = () => S && S.t ? S.t.airspace.filter(a => a.type === 'CAP') : capStationsAir();
+const capOf = key => capList().find(a => a.ckey === key);
+function capRefresh() { if (!S.t) { save(); drawMap(); renderMapTools(); return; } capManApply(S.t); fitAirspace(S.t); applyGCI(S.t); save(); drawMap(); renderMapTools(); if (TAB !== 'scenario' || isFree()) renderPanel(); }
 function capSet(key, patch) { S.capMan = S.capMan || { mods: {}, add: [] }; S.capMan.mods = S.capMan.mods || {}; S.capMan.add = S.capMan.add || [];
   if (key.startsWith('A:')) { const c = S.capMan.add.find(x => 'A:' + x.id === key); if (c) Object.assign(c, patch); }
   else S.capMan.mods[key] = Object.assign({}, S.capMan.mods[key], patch);
   CAPSEL = key; capRefresh(); }
-function capAdd(pos) { if (!S.t) return; S.capMan = S.capMan || { mods: {}, add: [] }; S.capMan.add = S.capMan.add || [];
-  const f = S.t.flights.find(x => CAP_TASKS.includes(x.task)), id = 'CAPM' + Date.now().toString(36).slice(-5);
-  S.capMan.add.push({ id, name: `CAP ${pick(WORDS)}`, pos: pos.slice(), alt: 'FL250-FL300', capType: capTypeFor(S.t), inb: null, leg: 15, turn: 'LEFT', fk: f ? fKey(f) : '' }); CAPSEL = 'A:' + id; capRefresh(); return CAPSEL; }
-function capDel(key) { if (!S.capMan || !key.startsWith('A:')) return; S.capMan.add = (S.capMan.add || []).filter(x => 'A:' + x.id !== key); if (CAPSEL === key) CAPSEL = ''; capRefresh(); }
+function capAdd(pos) { if (!S.t && !capForeseen()) return; S.capMan = S.capMan || { mods: {}, add: [] }; S.capMan.add = S.capMan.add || [];
+  const f = S.t ? S.t.flights.find(x => CAP_TASKS.includes(x.task) && !S.t.airspace.some(a => a.type === 'CAP' && a.flight === x.id)) : null, id = 'CAPM' + Date.now().toString(36).slice(-5);
+  S.capMan.add.push({ id, name: `CAP ${pick(WORDS)}`, pos: pos.slice(), alt: 'FL250-FL300', capType: S.t ? capTypeFor(S.t) : (evIds().includes('AEW') ? 'HAVCAP' : 'BarCAP'), inb: null, leg: 15, turn: 'LEFT', fk: f ? fKey(f) : '', st: S.t ? 0 : 1 }); CAPSEL = 'A:' + id; capRefresh(); return CAPSEL; }
+function capDel(key) { if (!S.capMan || !key.startsWith('A:')) return; S.capMan.add = (S.capMan.add || []).filter(x => 'A:' + x.id !== key); if (!S.capMan.add.some(c => c.st)) S.capMan.auto = false; if (CAPSEL === key) CAPSEL = ''; capRefresh(); }
 function capReset(key) { if (S.capMan && S.capMan.mods) delete S.capMan.mods[key]; capRefresh(); }
-const capCan = () => !!(S && S.t && (S.t.airspace.some(a => a.type === 'CAP') || S.t.flights.some(f => CAP_TASKS.includes(f.task))));
-function capWarn(a) { const w = [], r = flRange(a.alt);
+const capCan = () => !!(S && S.kind && (capForeseen() || (S.t && (S.t.airspace.some(a => a.type === 'CAP') || S.t.flights.some(f => CAP_TASKS.includes(f.task))))));
+function capWarn(a) { const w = [], r = flRange(a.alt); if (S.t && !a.flight) w.push('nessun volo assegnato');
   if (RES().length && !RES().some(q => pip(a.pts[0], q.poly))) w.push('fuori dalle aree riservate');
   else if (r && RES().length && !RES().some(q => pip(a.pts[0], q.poly) && zFit(q, r))) w.push("livelli fuori dai limiti dell'area");
   const lv = S.meta && S.meta.levels; if (r && lv && (r[0] < lv[0] || r[1] > lv[1])) w.push('livelli fuori dalla fascia scelta'); return w; }
 const magOf = trueB => +magHdg(trueB), trueOf = magB => ((+magB + casCfg().magvar) % 360 + 360) % 360;
-function capWinHtml() { const caps = (S.t ? S.t.airspace.filter(a => a.type === 'CAP') : []); if (CAPSEL && !caps.some(a => a.ckey === CAPSEL)) CAPSEL = ''; if (!CAPSEL && caps[0]) CAPSEL = caps[0].ckey;
+function capWinHtml() { const caps = capList(); if (CAPSEL && !caps.some(a => a.ckey === CAPSEL)) CAPSEL = ''; if (!CAPSEL && caps[0]) CAPSEL = caps[0].ckey;
   const fls = S.t ? S.t.flights.filter(f => CAP_TASKS.includes(f.task) || caps.some(a => a.flight === f.id)) : [];
   const card = a => { const k = esc(a.ckey), on = a.ckey === CAPSEL, w = capWarn(a), inbAuto = a.manInb == null;
     return `<div class="capcard${on ? ' on' : ''}" data-capsel="${k}"><div class="row" style="align-items:center;gap:6px"><b style="flex:1">${esc(a.name)}</b>${a.man ? '<span class="muted" style="font-size:11px">manuale</span>' : ''}${a.add ? `<button class="b sm shrink" data-capdel="${k}" title="Elimina questa CAP">Elimina</button>` : a.man ? `<button class="b sm shrink" data-capreset="${k}" title="Torna alla CAP generata">Ripristina</button>` : ''}</div>
@@ -3017,7 +3035,7 @@ function capWinHtml() { const caps = (S.t ? S.t.airspace.filter(a => a.type === 
         <label class="capchk"><input type="checkbox" data-capf="${k}|auto" ${inbAuto ? 'checked' : ''} style="width:auto"> verso la minaccia</label>
         <label>Lato (NM)<input data-capf="${k}|leg" type="number" min="5" max="60" value="${a.cap ? a.cap.leg : 15}"></label>
         <label>Virate<select data-capf="${k}|turn"><option value="LEFT" ${!a.cap || a.cap.turn !== 'RIGHT' ? 'selected' : ''}>a sinistra</option><option value="RIGHT" ${a.cap && a.cap.turn === 'RIGHT' ? 'selected' : ''}>a destra</option></select></label>
-        <label style="grid-column:1/-1">Volo<select data-capf="${k}|fk"><option value="">— nessuno —</option>${fls.map(f => `<option value="${esc(fKey(f))}" ${a.flight === f.id ? 'selected' : ''}>${esc(f.cs)} · ${esc(f.task)}</option>`).join('')}</select></label></div>
+        <label style="grid-column:1/-1">Volo<select data-capf="${k}|fk" ${S.t ? '' : 'disabled title="I voli si assegnano nella fase 3 (Adattamento)"'}>${a.st ? `<option value="" ${!(S.capMan.add.find(x => 'A:' + x.id === a.ckey) || {}).fk ? 'selected' : ''}>automatico: il primo caccia in CAP${S.t ? '' : ' (fase 3)'}</option><option value="-">— nessuno —</option>` : '<option value="">— nessuno —</option>'}${fls.map(f => `<option value="${esc(fKey(f))}" ${a.flight === f.id ? 'selected' : ''}>${esc(f.cs)} · ${esc(f.task)}</option>`).join('')}</select></label></div>
         <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><button class="b sm shrink ${ADDMODE === 'cap:move' ? 'primary' : ''}" data-addmode="cap:move">Sposta: clic sulla mappa</button></div>
         <div class="muted" style="font-size:11px;margin-top:4px">Sulla mappa: trascina il punto di ancoraggio per spostarla, la maniglia ◆ all'altra estremità per ruotarla.</div>` : `<div class="muted" style="font-size:11.5px">${esc(a.capType || 'CAP')} · ${esc(a.alt || '')}${a.cap ? ` · ingresso ${String(magOf(a.cap.inbound)).padStart(3, '0')}°M` : ''}</div>`}
       ${w.length ? `<div style="color:#b45309;font-size:11.5px;margin-top:4px">⚠ ${esc(w.join(' · '))}</div>` : ''}</div>`; };
@@ -3180,7 +3198,7 @@ function tailor() {
   if (unknown.length) el.warnings.unshift(`${unknown.length} pilota/i con tipo velivolo non riconosciuto: definiscilo nella scheda Partecipanti.`);
   if (!flights.length) el.warnings.unshift('Nessun pilota valido nel roster.');
   S.t = { flights, ...el, c2: buildC2(flights, assigned), ...buildTexts(flights, assigned, el) };
-  assignFreqs(true); loApply(S.t); applyCAS(S.t); applyPR(S.t); applySAR(S.t); applyAIB(S.t); capManApply(S.t); fitAirspace(S.t); applyGCI(S.t); aarApply(S.t); gcaApply(S.t); applyAuth(S.t); fitAirspace(S.t); casDeconfAll();
+  assignFreqs(true); loApply(S.t); applyCAS(S.t); applyPR(S.t); applySAR(S.t); applyAIB(S.t); capEnsure(); capManApply(S.t); fitAirspace(S.t); applyGCI(S.t); aarApply(S.t); gcaApply(S.t); applyAuth(S.t); fitAirspace(S.t); casDeconfAll();
   save(); renderAll(true); toast('Scenario adattato ai partecipanti');
 }
 function regenFromTasks() { // keep flights/tasks edited by the user, rebuild threats & texts
@@ -3189,7 +3207,7 @@ function regenFromTasks() { // keep flights/tasks edited by the user, rebuild th
   flights.forEach(f => { assigned[f.task] = (assigned[f.task] || 0) + 1; f.pkg = PKG_OF[f.task] || 'S'; });
   const el = generateElements(flights);
   S.t = { ...S.t, ...el, c2: buildC2(flights, assigned), ...buildTexts(flights, assigned, el) };
-  assignFreqs(true); loApply(S.t); applyCAS(S.t); applyPR(S.t); applySAR(S.t); applyAIB(S.t); capManApply(S.t); fitAirspace(S.t); applyGCI(S.t); aarApply(S.t); gcaApply(S.t); applyAuth(S.t); fitAirspace(S.t); casDeconfAll();
+  assignFreqs(true); loApply(S.t); applyCAS(S.t); applyPR(S.t); applySAR(S.t); applyAIB(S.t); capEnsure(); capManApply(S.t); fitAirspace(S.t); applyGCI(S.t); aarApply(S.t); gcaApply(S.t); applyAuth(S.t); fitAirspace(S.t); casDeconfAll();
   save(); renderAll(true); toast('Minacce rigenerate dai task');
 }
 
@@ -3302,6 +3320,17 @@ function popupFor(kind, o) {
   h += `<div style="margin-top:8px;display:flex;justify-content:space-between"><span class="muted">${fmtLL(o.pos || o.center || (o.pts && o.pts[0]))}</span><button class="b sm danger" data-del="${kind}" data-id="${o.id}">Elimina</button></div>`;
   return h;
 }
+// a CAP on the map: dashed racetrack with arrows; with the CAP tool open, draggable anchor and ◆ rotation handle
+function capDrawOn(a, add, c) { const sel = MAPWIN === 'cap' && a.ckey === CAPSEL, h = capLoop(a); add(L.polygon(h.ring, { color: sel ? '#0d2c99' : c, weight: sel ? 2.5 : 1.5, dashArray: '6 4', fillOpacity: sel ? .08 : .03 })).bindTooltip(`${a.name} · ${a.capType || 'CAP'} · ${a.alt}`); h.arrows.forEach(x => add(L.polyline(arrowPts(x, 2), { color: c, weight: 2 })));
+        if (MAPWIN === 'cap' && a.ckey) try { // anchor: drag to move; ◆ handle at the far end: drag to rotate around the anchor (inbound track, 5° steps)
+          const k = a.ckey, an = add(L.marker(a.pts[0], { draggable: true, icon: icon(sel ? '#0d2c99' : '#0284C7', '⊕', a.name, 'circle', 16) }));
+          an.on('dragend', e => { const ll = e.target.getLatLng(); capSet(k, { pos: [+ll.lat.toFixed(5), +ll.lng.toFixed(5)] }); }); an.on('click', () => { CAPSEL = k; renderMapTools(); drawMap(); });
+          const hp = dest(a.pts[0], a.cap.inbound + 180, a.cap.leg * 1.852), hd = add(L.marker(hp, { draggable: true, icon: icon('#f59e0b', '◆', '', 'diamond', 14) }));
+          const ib = ll => Math.round(magOf(bearing([ll.lat, ll.lng], a.pts[0])) / 5) * 5 || 360;
+          hd.bindTooltip(`Ruota: ingresso ${String(magOf(a.cap.inbound)).padStart(3, '0')}°M`, { permanent: false });
+          hd.on('drag', e => { try { hd.setTooltipContent(`Ingresso ${String(ib(e.target.getLatLng())).padStart(3, '0')}°M`); hd.openTooltip(); } catch (er) { } });
+          hd.on('dragend', e => capSet(k, { inb: trueOf(ib(e.target.getLatLng())) }));
+        } catch (er) { } }
 function drawMap(fit) {
   if (!MAP) return;
   LAYERS.clearLayers();
@@ -3402,20 +3431,12 @@ function drawMap(fit) {
     drag(add(L.marker(z.center, { draggable: true, icon: icon(col, z.cat[0], z.name, 'circle', 16) })), p => z.center = p).bindPopup(() => popupFor('zone', z));
   });
   if (isFree()) drawFreeMap(add);
+  if (!isFree() && (!S.t || TAB === 'scenario')) capList().forEach(a => { if (a.cap) capDrawOn(a, add, '#0284C7'); });
   if (S.t && (TAB !== 'scenario' || isFree())) {
     for (const a of S.t.airspace) { if (a.type === 'ROUTE' && isFree() && FREE().mis === 'NAV') continue; // simple navigation: the route of the flight plan is the only route
       const c = '#0284C7';
       if (a.type === 'ORBIT' && a.pub) orbitShapes(a).forEach(l => add(L.polyline(l, { color: c, weight: 2, opacity: .8 })));
-      if (a.type === 'CAP' && a.cap) { const sel = MAPWIN === 'cap' && a.ckey === CAPSEL, h = capLoop(a); add(L.polygon(h.ring, { color: sel ? '#0d2c99' : c, weight: sel ? 2.5 : 1.5, dashArray: '6 4', fillOpacity: sel ? .08 : .03 })).bindTooltip(`${a.name} · ${a.capType || 'CAP'} · ${a.alt}`); h.arrows.forEach(x => add(L.polyline(arrowPts(x, 2), { color: c, weight: 2 })));
-        if (MAPWIN === 'cap' && a.ckey) try { // anchor: drag to move; ◆ handle at the far end: drag to rotate around the anchor (inbound track, 5° steps)
-          const k = a.ckey, an = add(L.marker(a.pts[0], { draggable: true, icon: icon(sel ? '#0d2c99' : '#0284C7', '⊕', a.name, 'circle', 16) }));
-          an.on('dragend', e => { const ll = e.target.getLatLng(); capSet(k, { pos: [+ll.lat.toFixed(5), +ll.lng.toFixed(5)] }); }); an.on('click', () => { CAPSEL = k; renderMapTools(); drawMap(); });
-          const hp = dest(a.pts[0], a.cap.inbound + 180, a.cap.leg * 1.852), hd = add(L.marker(hp, { draggable: true, icon: icon('#f59e0b', '◆', '', 'diamond', 14) }));
-          const ib = ll => Math.round(magOf(bearing([ll.lat, ll.lng], a.pts[0])) / 5) * 5 || 360;
-          hd.bindTooltip(`Ruota: ingresso ${String(magOf(a.cap.inbound)).padStart(3, '0')}°M`, { permanent: false });
-          hd.on('drag', e => { try { hd.setTooltipContent(`Ingresso ${String(ib(e.target.getLatLng())).padStart(3, '0')}°M`); hd.openTooltip(); } catch (er) { } });
-          hd.on('dragend', e => capSet(k, { inb: trueOf(ib(e.target.getLatLng())) }));
-        } catch (er) { } }
+      if (a.type === 'CAP' && a.cap) capDrawOn(a, add, c);
       if (a.type === 'FLOT') { }
       else if (a.type === 'ROUTE') { add(L.polyline(a.pts, { color: a.kind === 'LOW' ? '#16a34a' : '#7c3aed', weight: 3, opacity: .85, dashArray: a.kind === 'LOW' ? '8 5' : null })).bindTooltip(a.name); a.pts.forEach((q, i) => add(L.circleMarker(q, { radius: 5, color: '#111', weight: 1, fillColor: '#fff', fillOpacity: 1 })).bindTooltip((a.names || [])[i] || '')); }
       else if (a.type === 'TRACK') { const h = holdLoop(a); add(h.line ? L.polyline(h.line, { color: c, weight: 4, opacity: .85 }) : L.polygon(h.ring, { color: c, weight: 3, opacity: .85, fillOpacity: .05 })).bindTooltip(`${a.name} · ${a.alt || ''} · ${h.line ? 'en route along the corridor' : 'left turns'}`); h.arrows.forEach(x => add(L.polyline(arrowPts(x), { color: c, weight: 3 }))); h.marks.forEach(([q, l]) => add(L.circleMarker(q, { radius: 3, color: c, weight: 2 })).bindTooltip(l)); }
@@ -4339,6 +4360,7 @@ function renderPanel() {
   p.scrollTop = top; p.querySelectorAll('[data-keep]').forEach(el => { if (keep[el.dataset.keep] != null) el.scrollTop = keep[el.dataset.keep]; }); if (window.scrollY !== wy) window.scrollTo(0, wy);
 }
 function renderAll(fit) {
+  try { if (S && !S.t) capEnsure(); } catch (e) { }
   if (typeof renderEvBadge === 'function') renderEvBadge();
   { const tc = document.getElementById('tabcas'); if (tc) tc.hidden = !(GEN() && casWanted()); if (TAB === 'cas' && !(GEN() && casWanted())) TAB = 'scenario'; const tp = document.getElementById('tabpr'); if (tp) tp.hidden = !(GEN() && prWanted()); if (TAB === 'pr' && !(GEN() && prWanted())) TAB = 'scenario'; const ts = document.getElementById('tabsar'); if (ts) ts.hidden = !(GEN() && sarWanted()); if (TAB === 'sar' && !(GEN() && sarWanted())) TAB = 'scenario'; const ta = document.getElementById('tabaib'); if (ta) ta.hidden = !(GEN() && aibWanted()); if (TAB === 'aib' && !(GEN() && aibWanted())) TAB = 'scenario'; }
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === TAB));
@@ -4480,7 +4502,7 @@ function freeBuild0() { const F = FREE(), mis = freeMis(F.mis); if (!mis || !F.f
   if (flights.some(f => f.task === 'QRA')) qraSetup(flights);
   const el = generateElements(flights); if (!F.thr) el.threats = el.threats.filter(x => x.status === 'TARGET' && x.flight && flights.some(f => f.id === x.flight)); // simulated threats off: only the targets of the flights
   S.t = { flights, ...el, c2: buildC2(flights, assigned), ...buildTexts(flights, assigned, el) };
-  assignFreqs(true); loApply(S.t); applyCAS(S.t); applyPR(S.t); applySAR(S.t); applyAIB(S.t); capManApply(S.t); fitAirspace(S.t); applyGCI(S.t); aarApply(S.t); gcaApply(S.t); applyAuth(S.t); fitAirspace(S.t); casDeconfAll();
+  assignFreqs(true); loApply(S.t); applyCAS(S.t); applyPR(S.t); applySAR(S.t); applyAIB(S.t); capEnsure(); capManApply(S.t); fitAirspace(S.t); applyGCI(S.t); aarApply(S.t); gcaApply(S.t); applyAuth(S.t); fitAirspace(S.t); casDeconfAll();
   if (F.mis === 'CALIB') calApply(S.t);
   if (F.routeOld && flights[0]) { const R0 = routeOf(flights[0]); R0.pts = F.routeOld.pts || []; R0.legs = F.routeOld.legs || []; delete F.routeOld; routeOf(flights[0]); } // v1.30 navigation route → flight plan of the first flight
   routeSync(); freeC2Sync(); F.built = Date.now(); save(); demSoon(); return true; }
@@ -6712,7 +6734,7 @@ radInit().then(() => { if (S && S.t && MODE === 'staff' && (TAB === 'fpl' || isF
 navInit().then(() => { NAVG = null; AWYIDX = null; if (MAP && S && S.navOn) drawNav(); if ((TAB === 'fpl' || isFree()) && MODE === 'staff' && S) { renderPanel(); drawMap(); } });
 demInit().then(() => { demRefresh(); if (MAP) { applyMapStyle(); renderMapTools(); } }); loadLand(); loadAip().then(() => { if (MODE !== 'staff' || !S) return; if (AIPDATA && (!S.asp || ['demo', 'none'].includes(S.asp.source)) && !GEN()) defaultAirspace(); renderAll(); });
 levelInit(); renderEvBadge();
-window.APP = { AC, capSet, capAdd, capDel, capReset, capManApply, capWinHtml, capCan, capWarn, magOf, trueOf, get CAPSEL() { return CAPSEL; }, LIBF, freeSearch, fplParse, f15Route, fplPasteApply, fplPasteUndo, routeUnits, freeC2Sync, fplBuild, navPopup, tacVhf, fileBase, opTitle, get NAVL() { return NAVL; }, newMissionNow, freeName, calChk, ap, basesSet, borderSide, get ZF() { return ZF; }, get BEDIT() { return BEDIT; }, RB, calApply, calOk, CAL_FAC, csFromList, csFpl, get CSN() { return CSN; }, heliList, set HELI(v) { HELI = v; }, apSvg, apKind, radPts, radWarn, get RAD() { return RAD; }, routeMapClick, freeMapZones, routeDrop, routeSync, routeOf, routeInsertBest, routeInsertAt, routeDel, routeMove, routeSet, kneeboardPdf, navProc, snapPt, awyBetween, fplSelF, navIgat, navLayFor, routeEditOn, fplPanelHtml, legT, fplDocTxt, drawNav, routeLegs, fplFromRoute, freeZones, freeAreaToggle, freeSearch, freeAreaWarn, freeMapClick, LEGT, setLevel, levelInit, sha256hex, LEVEL_KEYS, get LEVEL() { return LEVEL; }, evStrip, evFile, evOpenFile, effLevel, evLevel, isHq, addPilot, buildPayload, freePrep, newScenario, genIntroTxt, FREE, freeBuild, freeCands, exportKneeboard, bookMail, kindChooserHtml, isInternal, isSog, KIND, loDefault, loTxt, loApply, loSet, loAG, STORES, wpnOf, LIB, ADEP, NOBASE, SCHOOL, baseOk, baseWarn, accOf, baseAcc, baseApp, baseTwr, baseGca, zoneAts, zoneAtsTxt, recChain, recTxt, gcaApply, gcaOn, proposeC2, c2Card, notamList, POS, get NAV() { return NAV; }, navSvgP, navTypeTxt, NAVL_DEF, aspCard, atAreas, navSearch, navCls, navSvg, navLay, fplResHtml, get MAPWIN() { return MAPWIN; }, fplBuild, fplSuggest, fplWork, fplAll, fplTextFile, fplStore, navInit, get NAV() { return NAV; }, navNear, navRes, pubRef, pubCor, icaoLL, awyPath, navGraph, casSnapPub, renderFpl, drawNav, get TAB() { return TAB; }, set TAB(v) { TAB = v; }, ROLE_GROUPS, baseOk, baseInfo, syncBases, basesFromList, assignBases, aarWin, aarApply, aarSetTrack, tl, casSchedule, casDocJ, casDocJtacs, casReattack, casTaskById, assignCAS, mapStyle, applyMapStyle, reliefImg, drawRelief, DEM, demInit, demLoad, demRefresh, demFill, elevM, elevFt, elevMaxLine, runProfile, runScore, casTerrainIPs, limNorm, limOk, cusOverlaps, cusFromParts, notamList, casView, casVis, holdInside, casFit, holdAxis, holdLeg, wpnChoices, offsetSuggest, offsetBand, casDone, egress: casEgress, egrOpts, khGroups, khLabel, khPt, holdAnchor, casWheelIPs, casNorm, exportJtacPack, casHoldCheck, casDeconf, casDeconfAll, casMovePt, casHold, casHoldShape, keyhole, bullPos, authOn, ramrod, ramEnc, applyAuth, bullNear, zonePickHtml, bullSelHtml, bullShown, setBull, pubTracks, supportRow, autoReserve, exportGciPack, exportAarPack, VARIANTS, varToggle, aarSys, aarFits, gciCs, lvOk, holdLoop, aarNear, trkToggle, thChosen, mkTheatre, theatre, setTheatre, fullReset, get ADDMODE() { return ADDMODE; }, wSteps, wOpen, set WOPEN(v) { WOPEN = v; }, get WREACH() { return WREACH; }, borderGeom, borderSide, borderIssues, borderAuto, get BEDIT() { return BEDIT; }, AIRPORTS, cusLocked, manualRes, zonesAt, mapZones, zonePickHtml, ZF, zfList, zfMatch, cusFinishDraw, cusFromParts, cusFromScenario, notamList, AIP: () => AIPDATA, cfgIssues, activeConfigs, fixConfigs, setEvents, PROF, EVT, parsePointsJson, parseSector, setPoints, POINTS: () => POINTS, geom, trkInArea, pickTrack, TRK, containmentIssues, RES, assignFreqs, issueRevision, parseAirspace, setAirspace, route, buildPayload, buildPublicHtml, renderPublic, get PUB() { return PUB; }, set PUB(v) { PUB = v; }, get MODE() { return MODE; }, loadDemo, exportMasterplan, buildMasterplanPdf, mpAssets, get LAND() { return LAND; }, set LAND(v) { LAND = v; }, get S() { return S; }, set S(v) { S = v; }, generateGeneric, tailor, parseLines, parseCSV, importCSV, guessField, resolveType, deckGeneric, deckBrief, renderAll };
+window.APP = { AC, capList, capForeseen, capEnsure, capStationsAir, capSet, capAdd, capDel, capReset, capManApply, capWinHtml, capCan, capWarn, magOf, trueOf, get CAPSEL() { return CAPSEL; }, LIBF, freeSearch, fplParse, f15Route, fplPasteApply, fplPasteUndo, routeUnits, freeC2Sync, fplBuild, navPopup, tacVhf, fileBase, opTitle, get NAVL() { return NAVL; }, newMissionNow, freeName, calChk, ap, basesSet, borderSide, get ZF() { return ZF; }, get BEDIT() { return BEDIT; }, RB, calApply, calOk, CAL_FAC, csFromList, csFpl, get CSN() { return CSN; }, heliList, set HELI(v) { HELI = v; }, apSvg, apKind, radPts, radWarn, get RAD() { return RAD; }, routeMapClick, freeMapZones, routeDrop, routeSync, routeOf, routeInsertBest, routeInsertAt, routeDel, routeMove, routeSet, kneeboardPdf, navProc, snapPt, awyBetween, fplSelF, navIgat, navLayFor, routeEditOn, fplPanelHtml, legT, fplDocTxt, drawNav, routeLegs, fplFromRoute, freeZones, freeAreaToggle, freeSearch, freeAreaWarn, freeMapClick, LEGT, setLevel, levelInit, sha256hex, LEVEL_KEYS, get LEVEL() { return LEVEL; }, evStrip, evFile, evOpenFile, effLevel, evLevel, isHq, addPilot, buildPayload, freePrep, newScenario, genIntroTxt, FREE, freeBuild, freeCands, exportKneeboard, bookMail, kindChooserHtml, isInternal, isSog, KIND, loDefault, loTxt, loApply, loSet, loAG, STORES, wpnOf, LIB, ADEP, NOBASE, SCHOOL, baseOk, baseWarn, accOf, baseAcc, baseApp, baseTwr, baseGca, zoneAts, zoneAtsTxt, recChain, recTxt, gcaApply, gcaOn, proposeC2, c2Card, notamList, POS, get NAV() { return NAV; }, navSvgP, navTypeTxt, NAVL_DEF, aspCard, atAreas, navSearch, navCls, navSvg, navLay, fplResHtml, get MAPWIN() { return MAPWIN; }, fplBuild, fplSuggest, fplWork, fplAll, fplTextFile, fplStore, navInit, get NAV() { return NAV; }, navNear, navRes, pubRef, pubCor, icaoLL, awyPath, navGraph, casSnapPub, renderFpl, drawNav, get TAB() { return TAB; }, set TAB(v) { TAB = v; }, ROLE_GROUPS, baseOk, baseInfo, syncBases, basesFromList, assignBases, aarWin, aarApply, aarSetTrack, tl, casSchedule, casDocJ, casDocJtacs, casReattack, casTaskById, assignCAS, mapStyle, applyMapStyle, reliefImg, drawRelief, DEM, demInit, demLoad, demRefresh, demFill, elevM, elevFt, elevMaxLine, runProfile, runScore, casTerrainIPs, limNorm, limOk, cusOverlaps, cusFromParts, notamList, casView, casVis, holdInside, casFit, holdAxis, holdLeg, wpnChoices, offsetSuggest, offsetBand, casDone, egress: casEgress, egrOpts, khGroups, khLabel, khPt, holdAnchor, casWheelIPs, casNorm, exportJtacPack, casHoldCheck, casDeconf, casDeconfAll, casMovePt, casHold, casHoldShape, keyhole, bullPos, authOn, ramrod, ramEnc, applyAuth, bullNear, zonePickHtml, bullSelHtml, bullShown, setBull, pubTracks, supportRow, autoReserve, exportGciPack, exportAarPack, VARIANTS, varToggle, aarSys, aarFits, gciCs, lvOk, holdLoop, aarNear, trkToggle, thChosen, mkTheatre, theatre, setTheatre, fullReset, get ADDMODE() { return ADDMODE; }, wSteps, wOpen, set WOPEN(v) { WOPEN = v; }, get WREACH() { return WREACH; }, borderGeom, borderSide, borderIssues, borderAuto, get BEDIT() { return BEDIT; }, AIRPORTS, cusLocked, manualRes, zonesAt, mapZones, zonePickHtml, ZF, zfList, zfMatch, cusFinishDraw, cusFromParts, cusFromScenario, notamList, AIP: () => AIPDATA, cfgIssues, activeConfigs, fixConfigs, setEvents, PROF, EVT, parsePointsJson, parseSector, setPoints, POINTS: () => POINTS, geom, trkInArea, pickTrack, TRK, containmentIssues, RES, assignFreqs, issueRevision, parseAirspace, setAirspace, route, buildPayload, buildPublicHtml, renderPublic, get PUB() { return PUB; }, set PUB(v) { PUB = v; }, get MODE() { return MODE; }, loadDemo, exportMasterplan, buildMasterplanPdf, mpAssets, get LAND() { return LAND; }, set LAND(v) { LAND = v; }, get S() { return S; }, set S(v) { S = v; }, generateGeneric, tailor, parseLines, parseCSV, importCSV, guessField, resolveType, deckGeneric, deckBrief, renderAll };
 </script>
 </body>
 </html>

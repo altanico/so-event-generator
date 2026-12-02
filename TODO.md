@@ -2,11 +2,7 @@
 
 ## Next build
 
-- [ ] **CAP tool from phase 1 of the events** (staff 2 Dec, screenshot: Air Defence & AEW, variant "CAP in volo", phase 1 – no "CAP" button): the button appears only when `S.t` already has a CAP, i.e. after phase 3 (Adattamento), because the generator creates the CAPs only when the flights exist. Show the tool **as soon as the event foresees a CAP** (AEW / ID with variant "CAP in volo", DCA / OCA / escort roles), also in phases 1–2:
-  - in phase 1–2 the planner places **CAP stations** (anchor, orientation, type, levels, leg, turn) – no flight yet; they are drawn on the map like the others;
-  - at Adattamento the fighters that fly a CAP are assigned to these stations first (one per flight, in order; "Volo" in the card to change it); only flights left without a station get a generated CAP; stations left without a flight stay as "unassigned" with a warning;
-  - the stations are kept when the scenario is regenerated, saved in the event file; same editing as v1.38 (move, ◆ rotate, card, add / delete).
-  - Test (phase 1 with AEW + CAP variant: button present, add a station; tailor → the CAP flight uses that station, no extra generated CAP; second flight → generated CAP).
+(nothing yet)
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
@@ -49,6 +45,16 @@ Waiting for the data: the staff looks for the list of the Italian HEMS bases and
   - Route editor in the flight plan card: a list of the route points (symbol, name, type, coordinates, airway to the next point) with ▲ ▼ ✕ per row and a search box "Aggiungi punto" (type RIS… -> RISOM, VRP code / name, coordinates 4530N01230E); map and list stay in sync. On the map: click a navigation point -> popup "Aggiungi alla rotta" / "Sostituisci il punto n"; drag and insert on a leg stay; the route text (field 15) rebuilt from the list.
   - Symbols: ICAO Annex 4 standard (staff 21 Nov: no AIP GEN 2.3 legend needed).
   - Done as: map button "🧭 Navigazione ▾" opens the panel (master switch, 12 switches with their symbol: VOR / VOR-DME, VORTAC, TACAN / DME, NDB, en-route fixes, terminal fixes (off by default), FRA points, VRP, military points, military gates, lower airways, point names), counter of visible points / points appearing on zoom; choice saved in S.navL. ICAO Annex 4 SVG symbols (L.divIcon), names as labels from zoom 8 (navaids) / 9; tooltip with type, frequency, coordinates. With a flight plan open, click on a point -> popup "Aggiungi alla rotta di <cs>" (before the arrival point) or "Sostituisci il punto n". Route editor in the card: table of the points (symbol, name, type, coordinates, via) with ▲ ▼ ✕, search box "Aggiungi punto" (ident prefix, VRP / gate name, coordinates 4530N01230E / 453012N0123045E / 45.5 12.3; Enter adds the first result) and "Posizione". PDF / slide maps do not draw navigation points, so nothing to change there.
+
+## v1.39 build (2 Dec 2026) – done
+
+- [x] **CAP tool from phase 1 of the events** (staff 2 Dec, screenshot: Air Defence & AEW, variant "CAP in volo", phase 1 – no "CAP" button): the button appears only when `S.t` already has a CAP, i.e. after phase 3 (Adattamento), because the generator creates the CAPs only when the flights exist. Show the tool **as soon as the event foresees a CAP** (AEW / ID with variant "CAP in volo", DCA / OCA / escort roles), also in phases 1–2:
+  - in phase 1–2 the planner places **CAP stations** (anchor, orientation, type, levels, leg, turn) – no flight yet; they are drawn on the map like the others;
+  - at Adattamento the fighters that fly a CAP are assigned to these stations first (one per flight, in order; "Volo" in the card to change it); only flights left without a station get a generated CAP; stations left without a flight stay as "unassigned" with a warning;
+  - the stations are kept when the scenario is regenerated, saved in the event file; same editing as v1.38 (move, ◆ rotate, card, add / delete).
+  - Test (phase 1 with AEW + CAP variant: button present, add a station; tailor → the CAP flight uses that station, no extra generated CAP; second flight → generated CAP).
+- [x] **Simple missions: CAP tool in the combat missions** (staff 2 Dec, "si"): the "CAP" map tool is in Interception, AEW / Air Defence, Strike / SEAD, CAS, CSAR and Maritime (manual CAP); a CAP is generated straight away when the package has a DCA / OCA / escort flight.
+  - Done as (v1.39): `capForeseen()` (events: ID / AEW with "CAP in volo" or a DCA role; simple missions: `FREE_CAPM`), `capEnsure()` (station generated in phase 1–2 for events, at build for simple missions with a DCA / OCA / ESCORT flight; not again after the planner deleted it), `capStationsAir()` / `capList()` (stations drawn and edited before the flights exist), stations in `capManApply` (explicit flight, else the first CAP flight in order; the replaced generated CAPs kept in `t.capHidden` so the function can run again), `capDrawOn()`; flight choice "automatico" for stations. Test cap.js (phase 1 part).
 
 ## v1.38 build (2 Dec 2026) – done
 
