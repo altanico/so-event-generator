@@ -2,7 +2,10 @@
 
 ## Next build
 
-(nothing yet)
+- [ ] **Bug – CAP drawn with the anchor in the centre of a turn** (staff 2 Dec, screenshot CAP UMBRA + holding-pattern figure): `capLoop` builds the racetrack around the axis anchor → far end, so the anchor ends up in the middle of the end semicircle. Draw it like a **holding with the anchor as the holding fix**: the inbound leg runs along the inbound track and **ends on the anchor**; the turn starts at the anchor; the outbound leg is parallel, on the **left** of the inbound leg for left turns and on the **right** for right turns; leg length = the CAP leg, width as today.
+  - Also: `holdRing` always orients the arrows for left turns, so a CAP set to right turns gets arrows in the wrong direction – arrows must follow the chosen turn.
+  - The ◆ rotation handle goes at the far end of the inbound leg (on the inbound track, leg length before the fix), so it lies on the line through the fix; same drawing on the map, PDF / slide maps and the public page.
+  - Test (anchor = end point of the inbound leg; outbound leg on the left / right of the inbound track by turn; arrows: inbound towards the fix, outbound away from it).
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
