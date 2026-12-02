@@ -2,22 +2,7 @@
 
 ## Next build
 
-- [ ] **Bug – CAPs missing in the masterplan and the PowerPoint** (staff 2 Dec): the PDF / slide map (`renderMap`) draws CAPs only in "brief" mode from `S.t.airspace`; in "generic" mode (masterplan / deck without participants, phase 1 stations) nothing is drawn, and no document has a CAP section (the "CAPs" table is only in the GCI pack; the masterplan has only the SPINS line, and only when the GCI pack exists). Fix:
-  - map of masterplan, slides and public page: draw the CAP racetracks with the fix (label: CAP name + fix) in **both** modes – generic = the phase-1 stations (`capList()`), brief = the scenario CAPs;
-  - **masterplan**: a "CAP" section (after the airspace / areas): table CAP, type, fix (with coordinates), inbound °M / leg / turn, levels, flight ("to be assigned" in the generic masterplan); also in the Mission pack;
-  - **PowerPoint**: a "CAP" line / table on the airspace slide (or a CAP slide when there are CAPs) in both decks (generic and briefing);
-  - SPINS line written also without the GCI pack.
-  - Test (generic masterplan and deck with a phase-1 station: CAP drawn on the map (draw calls), CAP table with the fix; brief masterplan / deck: CAP of the flight with callsign).
-
-- [ ] **Generic flight plans without participants** (staff 2 Dec: "non si può creare un piano di volo generico quando non ci sono partecipanti?"): today flight plans exist only after phases 2–3 (flights from the participants). After "Genera scenario" (phase 1), tab 4 "Piani di volo" gets **one generic plan per role** of "Cosa serve" (`PROF().tasks` minus `S.off`):
-  - aircraft = the default type of the role (editable), departure / arrival = the main BLUE base of the role (or the AEW / tanker base), field 7 = generic callsign of the role written as `TBD` (e.g. "STRIKE 1 – callsign TBD"), rules / type of flight OAT (IOAT) as for the real flights, field 18 OPAREA with the reserved area and times;
-  - route: built with the same tools (map clicks, nav points, paste box from v1.36) and the same warnings and basic-aid note; area / CAP / track as the destination of the leg in the area;
-  - shown in the masterplan / Mission pack ("Generic flight plans – callsigns and aircraft to be confirmed") and in the slides; text file of the plans;
-  - when the participants are added (phases 2–3), each real flight **takes over the generic plan of its role** (route, levels, times), callsign / aircraft / field 7 / 9 / 10 from the real flight; generic plans of roles without flights stay listed as "not staffed" (not in the flight-plan text file);
-  - saved in the event file (no participant data).
-  - Test (phase 1 only: one plan per role in tab 4, edit route, masterplan section; add participants → the flight keeps that route with its own callsign).
-
-- [ ] **Bug – CAP card, "Rotta d'ingresso": the up arrow of the field does nothing** (staff 2 Dec: only the down arrow (anticlockwise) or typing works): the field is `type="number" min="1" step="5"`, so the browser steps on 1, 6, 11 … 76: from 75 the up arrow gives 76, which the app rounds back to 75. Use `min="0" max="360" step="5"` (0 shown and saved as 360), wrap 360 → 005 and 005 → 360 with the arrows, and keep the rounding to 5°. Test (step up / step down from 075 → 080 / 070; 360 ↑ → 005; 005 ↓ → 360).
+(nothing yet)
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
@@ -60,6 +45,26 @@ Waiting for the data: the staff looks for the list of the Italian HEMS bases and
   - Route editor in the flight plan card: a list of the route points (symbol, name, type, coordinates, airway to the next point) with ▲ ▼ ✕ per row and a search box "Aggiungi punto" (type RIS… -> RISOM, VRP code / name, coordinates 4530N01230E); map and list stay in sync. On the map: click a navigation point -> popup "Aggiungi alla rotta" / "Sostituisci il punto n"; drag and insert on a leg stay; the route text (field 15) rebuilt from the list.
   - Symbols: ICAO Annex 4 standard (staff 21 Nov: no AIP GEN 2.3 legend needed).
   - Done as: map button "🧭 Navigazione ▾" opens the panel (master switch, 12 switches with their symbol: VOR / VOR-DME, VORTAC, TACAN / DME, NDB, en-route fixes, terminal fixes (off by default), FRA points, VRP, military points, military gates, lower airways, point names), counter of visible points / points appearing on zoom; choice saved in S.navL. ICAO Annex 4 SVG symbols (L.divIcon), names as labels from zoom 8 (navaids) / 9; tooltip with type, frequency, coordinates. With a flight plan open, click on a point -> popup "Aggiungi alla rotta di <cs>" (before the arrival point) or "Sostituisci il punto n". Route editor in the card: table of the points (symbol, name, type, coordinates, via) with ▲ ▼ ✕, search box "Aggiungi punto" (ident prefix, VRP / gate name, coordinates 4530N01230E / 453012N0123045E / 45.5 12.3; Enter adds the first result) and "Posizione". PDF / slide maps do not draw navigation points, so nothing to change there.
+
+## v1.41 build (2 Dec 2026) – done
+
+- [x] **Bug – CAPs missing in the masterplan and the PowerPoint** (staff 2 Dec): the PDF / slide map (`renderMap`) draws CAPs only in "brief" mode from `S.t.airspace`; in "generic" mode (masterplan / deck without participants, phase 1 stations) nothing is drawn, and no document has a CAP section (the "CAPs" table is only in the GCI pack; the masterplan has only the SPINS line, and only when the GCI pack exists). Fix:
+  - map of masterplan, slides and public page: draw the CAP racetracks with the fix (label: CAP name + fix) in **both** modes – generic = the phase-1 stations (`capList()`), brief = the scenario CAPs;
+  - **masterplan**: a "CAP" section (after the airspace / areas): table CAP, type, fix (with coordinates), inbound °M / leg / turn, levels, flight ("to be assigned" in the generic masterplan); also in the Mission pack;
+  - **PowerPoint**: a "CAP" line / table on the airspace slide (or a CAP slide when there are CAPs) in both decks (generic and briefing);
+  - SPINS line written also without the GCI pack.
+  - Test (generic masterplan and deck with a phase-1 station: CAP drawn on the map (draw calls), CAP table with the fix; brief masterplan / deck: CAP of the flight with callsign).
+
+- [x] **Generic flight plans without participants** (staff 2 Dec: "non si può creare un piano di volo generico quando non ci sono partecipanti?"): today flight plans exist only after phases 2–3 (flights from the participants). After "Genera scenario" (phase 1), tab 4 "Piani di volo" gets **one generic plan per role** of "Cosa serve" (`PROF().tasks` minus `S.off`):
+  - aircraft = the default type of the role (editable), departure / arrival = the main BLUE base of the role (or the AEW / tanker base), field 7 = generic callsign of the role written as `TBD` (e.g. "STRIKE 1 – callsign TBD"), rules / type of flight OAT (IOAT) as for the real flights, field 18 OPAREA with the reserved area and times;
+  - route: built with the same tools (map clicks, nav points, paste box from v1.36) and the same warnings and basic-aid note; area / CAP / track as the destination of the leg in the area;
+  - shown in the masterplan / Mission pack ("Generic flight plans – callsigns and aircraft to be confirmed") and in the slides; text file of the plans;
+  - when the participants are added (phases 2–3), each real flight **takes over the generic plan of its role** (route, levels, times), callsign / aircraft / field 7 / 9 / 10 from the real flight; generic plans of roles without flights stay listed as "not staffed" (not in the flight-plan text file);
+  - saved in the event file (no participant data).
+  - Test (phase 1 only: one plan per role in tab 4, edit route, masterplan section; add participants → the flight keeps that route with its own callsign).
+
+- [x] **Bug – CAP card, "Rotta d'ingresso": the up arrow of the field does nothing** (staff 2 Dec: only the down arrow (anticlockwise) or typing works): the field is `type="number" min="1" step="5"`, so the browser steps on 1, 6, 11 … 76: from 75 the up arrow gives 76, which the app rounds back to 75. Use `min="0" max="360" step="5"` (0 shown and saved as 360), wrap 360 → 005 and 005 → 360 with the arrows, and keep the rounding to 5°. Test (step up / step down from 075 → 080 / 070; 360 ↑ → 005; 005 ↓ → 360).
+  - Done as (v1.41): inbound field `min="0" max="365" step="5"` with wrap (0 → 360, 365 → 005); `capRow()` + "CAP" table in the masterplan Airspace section (generic and brief) and a "CAP" slide in both decks; `renderMap` draws the CAPs (with name and fix) also in generic mode; `genFlights()` / `genT()` / `FT()` (generic flights per role, used by `fplAll`, `fplSelF`, `fplWork`, `drawRoutes`, `routeEditOn`, `fplSet`), banner in tab 4, masterplan "Generic flight plans" (`MPDEF.fpl` on with `genT()`), slides "Generic flight plans" in the generic deck; `fplMan` gives a real flight the generic route of its role (`G-<task>`, `usedBy`); "not staffed" list in tab 4. The SPINS CAP line already exists whenever there is a CAP in the scenario. Test gen.js.
 
 ## v1.40 build (2 Dec 2026) – done
 

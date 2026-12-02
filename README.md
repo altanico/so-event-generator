@@ -93,6 +93,11 @@ The generator never proposes a route: every flight plan starts as departure → 
 - Events: "Basi degli assetti" = only the departure / arrival bases of the participants (several, all equal, no meaning in the story); the base of each flight is automatic or chosen in the flights table. The RED airfields of the story are computed from the border.
 - Simple mission "Calibration" (Navigation & Training): FLIGHTCHECK P-180 from LIRE; one or more checks (VOR / TACAN / NDB, ILS, PAPI, PAR) at one of the 19 military aerodromes, filtered by what each aerodrome has.
 
+## Generic flight plans, CAPs in the documents (v1.41)
+
+- After "Genera scenario", tab 4 has one generic flight plan per role of "Cosa serve" (callsign and aircraft to be confirmed); the routes are built as usual and go into the masterplan / Mission pack and the slides. When the participants are added, each flight takes over the route of its role.
+- CAPs (phase-1 stations or scenario CAPs) are drawn on the PDF / slide maps and listed in a "CAP" table (masterplan) and slide, with the fix, inbound °M, leg, turn, levels and flight.
+
 ## CAP fix and racetrack (v1.40)
 
 - The CAP is drawn like a holding: the anchor is the holding fix at the end of the inbound leg, the outbound leg is on the left (left turns) or right (right turns), arrows follow the turn.

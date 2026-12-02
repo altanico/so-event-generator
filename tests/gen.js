@@ -1,0 +1,38 @@
+const ENV = require('./_env.js');
+// v1.41: CAP inbound field arrows; CAPs in masterplan / slides / PDF map (generic and brief); generic flight plans per role without participants, taken over by the real flights
+const { chromium } = require(ENV.PW);
+(async()=>{const b=await chromium.launch({executablePath:ENV.CHROME,args:['--no-sandbox']});const ctx=await b.newContext({viewport:{width:1280,height:900}});const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push('PAGEERR '+e.message));
+await page.route('**/*',r=>{const u=r.request().url(); if(u.includes('leaflet.min.js'))return r.fulfill({path:ENV.LMOCK}); if(u.includes('pdf-lib.min.js'))return r.fulfill({path:ENV.PDFLIB}); if(u.includes('pptxgen'))return r.fulfill({path:ENV.PPTX}); if(u.startsWith(ENV.BASE))return r.continue(); return r.abort();});
+await page.goto(ENV.BASE+'/index.html#staff'); await page.waitForTimeout(1500); const fail=[];
+await page.waitForFunction(()=>!!APP.NAV,{timeout:15000}).catch(()=>fail.push('navdb not loaded'));
+const r=await page.evaluate(async()=>{ const o={f:[]}; APP.S=APP.newScenario(); APP.S.kind='official'; APP.setTheatre('NE'); APP.setEvents(['AEW']); APP.S.variants.AEW={launch:['CAP']}; APP.S.resMode='auto'; APP.generateGeneric(); APP.renderAll();
+  const st=APP.capList()[0]; if(!st) { o.f.push('no CAP station'); return o; } APP.capFixApply(st.ckey,'GIPUK');
+  // generic flight plans
+  const gf=APP.genFlights(); if(!gf.some(f=>f.task==='DCA')||!gf.some(f=>f.task==='AEW')||gf.some(f=>f.task==='TARGET')) o.f.push('generic flights '+gf.map(f=>f.task));
+  APP.TAB='fpl'; APP.renderAll(); if(!/Piani generici per ruolo/.test(document.querySelector('#panel').textContent)) o.f.push('generic banner');
+  const d=gf.find(f=>f.task==='DCA'); APP.S.fplSel=d.id; APP.renderAll(); APP.routeMapClick([45.5,12.0]); APP.routeMapClick([45.8,12.4]); const p=APP.fplBuild(d); if(!p.pts.length) o.f.push('generic route not created');
+  const pts=p.pts.map(x=>x.name).join();
+  // masterplan (generic): generic plans + CAP table with the fix; PDF map draws the CAP
+  const P=PDFLib.PDFPage.prototype, od=P.drawText, t=[]; P.drawText=function(x,op){t.push(x); return od.call(this,x,op);}; try { const a=await APP.mpAssets(); await APP.buildMasterplanPdf(null,a,null); } finally { P.drawText=od; }
+  const tx=t.join(' '); if(!/Generic flight plans/.test(tx)) o.f.push('masterplan: generic flight plans'); if(!/GIPUK/.test(tx)||!/to be assigned/.test(tx)) o.f.push('masterplan: CAP table');
+  const rows=APP.capRow(APP.capList()[0]); if(!/^GIPUK \(/.test(rows[2])||rows[5]!=='to be assigned') o.f.push('cap row '+JSON.stringify(rows));
+  // slides (generic deck): CAP slide and generic flight plans
+  const deck=await APP.deckGeneric(); const seen=new WeakSet(), js=JSON.stringify(deck,(k,v)=>{ if(v&&typeof v==='object'){ if(seen.has(v)) return; seen.add(v);} return v; }) || '';
+  if(!/"CAP"/.test(js)||!/GIPUK/.test(js)) o.f.push('deck: CAP slide'); if(!/Generic flight plans/.test(js)) o.f.push('deck: generic flight plans');
+  // participants: the real DCA flight takes over the generic route, with its callsign
+  APP.S.roster={pilots:[],controllers:[]}; APP.parseLines('2x EF-2000\n1x G550 CAEW'); APP.tailor(); const dca=APP.S.t.flights.find(x=>x.task==='DCA'); const q=APP.fplBuild(dca);
+  if(q.pts.map(x=>x.name).join()!==pts) o.f.push('route not taken over '+q.pts.map(x=>x.name)+' vs '+pts); if(/DCA1/.test(q.out.f7)) o.f.push('generic callsign kept '+q.out.f7);
+  if(APP.genFlights().length) o.f.push('generic flights with participants');
+  // brief masterplan: CAP of the flight with callsign
+  const t2=[]; P.drawText=function(x,op){t2.push(x); return od.call(this,x,op);}; try { const a=await APP.mpAssets(); await APP.buildMasterplanPdf(null,a,null); } finally { P.drawText=od; }
+  if(!t2.join(' ').includes(dca.cs)||!/GIPUK/.test(t2.join(' '))) o.f.push('brief masterplan CAP');
+  return o; });
+fail.push(...r.f);
+// inbound field: both arrows, wrap 360 / 005
+await page.evaluate(()=>{ APP.TAB='tailor'; APP.renderAll(); }); const rb=await page.$('[data-mapwin="cap"]'); if(rb) await rb.click(); await page.waitForTimeout(200);
+const step=async(dir)=>page.evaluate(d=>{ const i=document.querySelector('#mapwin-cap input[data-capf$="|inb"]'); if(!i) return 'no field'; d>0?i.stepUp():i.stepDown(); i.dispatchEvent(new Event('change',{bubbles:true})); const k=i.dataset.capf.split('|')[0]; const a=APP.capList().find(x=>x.ckey===k); return APP.magOf(a.cap.inbound); },dir);
+await page.evaluate(()=>{ const a=APP.capList()[0]; APP.capSet(a.ckey,{inb:APP.trueOf(75)}); });
+let v=await step(1); if(v!==80) fail.push('up arrow 075 → '+v); v=await step(-1); v=await step(-1); if(v!==70) fail.push('down arrow 080 → '+v);
+await page.evaluate(()=>{ const a=APP.capList()[0]; APP.capSet(a.ckey,{inb:APP.trueOf(360)}); }); v=await step(1); if(v!==5) fail.push('360 ↑ → '+v); v=await step(-1); if(v!==360&&v!==0) fail.push('005 ↓ → '+v);
+if(errs.length) fail.push(...errs);
+console.log(fail.length?'FAIL\n'+fail.join('\n'):'PASS gen'); await b.close(); process.exit(fail.length?1:0);})();
