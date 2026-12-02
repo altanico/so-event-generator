@@ -5,10 +5,11 @@
 - [ ] **CAP set by hand on the map** (staff 2 Dec: "impostarla sulla mappa manualmente, in qualsiasi missione sia prevista la CAP"): today the CAPs are only placed by the generator (ID with launch "CAP", AEW with "CAP", DCA / OCA / ESCORT flights – `A('CAP', …)`, `capLoop`, `t.caps`). In every mission that has a CAP (events and simple missions):
   - **move**: map tool "Imposta CAP" – drag the anchor of a CAP, or select the CAP and click its new anchor on the map; the racetrack is redrawn live;
   - **edit** in a small card (panel, and popup on the map): CAP type (BarCAP / TARCAP / HAVCAP / … from `CAP_DESC`), levels, inbound track (or "towards the threat" as today), leg length, turn direction, assigned flight;
+  - **orientation** (staff 2 Dec): set the racetrack orientation also on the map – a rotation handle at the far end of the racetrack (drag to turn it around the anchor, the inbound track shown live in degrees magnetic, snapping to 5°), or the inbound track typed in the card; the HOT leg / threat axis follows; "towards the threat" brings back the automatic orientation;
   - **add / remove**: "Aggiungi CAP" + click on the map (only when the mission has fighters that fly a CAP), delete a CAP the planner added;
   - manual CAPs are **kept** when the scenario is regenerated or the flights change (locked, like the other manual edits); outside the reserved areas or the level band → warning, never moved automatically (no snap on manual CAPs);
   - every output follows: map, masterplan "CAPs" table, SPINS, GCI pack (assignment phraseology), kneeboard of the flight; saved in the event file (no participant data).
-  - Test (move anchor → new position in `t.caps` / GCI text; edit levels / inbound / leg / turn; add + remove; regenerate keeps it; warning outside the areas).
+  - Test (move anchor → new position in `t.caps` / GCI text; rotate → inbound track in `t.caps`, SPINS and GCI text; edit levels / inbound / leg / turn; add + remove; regenerate keeps it; warning outside the areas).
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
