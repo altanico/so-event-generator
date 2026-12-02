@@ -2,6 +2,13 @@
 
 ## Next build
 
+- [ ] **Bug – CAPs missing in the masterplan and the PowerPoint** (staff 2 Dec): the PDF / slide map (`renderMap`) draws CAPs only in "brief" mode from `S.t.airspace`; in "generic" mode (masterplan / deck without participants, phase 1 stations) nothing is drawn, and no document has a CAP section (the "CAPs" table is only in the GCI pack; the masterplan has only the SPINS line, and only when the GCI pack exists). Fix:
+  - map of masterplan, slides and public page: draw the CAP racetracks with the fix (label: CAP name + fix) in **both** modes – generic = the phase-1 stations (`capList()`), brief = the scenario CAPs;
+  - **masterplan**: a "CAP" section (after the airspace / areas): table CAP, type, fix (with coordinates), inbound °M / leg / turn, levels, flight ("to be assigned" in the generic masterplan); also in the Mission pack;
+  - **PowerPoint**: a "CAP" line / table on the airspace slide (or a CAP slide when there are CAPs) in both decks (generic and briefing);
+  - SPINS line written also without the GCI pack.
+  - Test (generic masterplan and deck with a phase-1 station: CAP drawn on the map (draw calls), CAP table with the fix; brief masterplan / deck: CAP of the flight with callsign).
+
 - [ ] **Bug – CAP card, "Rotta d'ingresso": the up arrow of the field does nothing** (staff 2 Dec: only the down arrow (anticlockwise) or typing works): the field is `type="number" min="1" step="5"`, so the browser steps on 1, 6, 11 … 76: from 75 the up arrow gives 76, which the app rounds back to 75. Use `min="0" max="360" step="5"` (0 shown and saved as 360), wrap 360 → 005 and 005 → 360 with the arrows, and keep the rounding to 5°. Test (step up / step down from 075 → 080 / 070; 360 ↑ → 005; 005 ↓ → 360).
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
