@@ -9,6 +9,14 @@
   - SPINS line written also without the GCI pack.
   - Test (generic masterplan and deck with a phase-1 station: CAP drawn on the map (draw calls), CAP table with the fix; brief masterplan / deck: CAP of the flight with callsign).
 
+- [ ] **Generic flight plans without participants** (staff 2 Dec: "non si può creare un piano di volo generico quando non ci sono partecipanti?"): today flight plans exist only after phases 2–3 (flights from the participants). After "Genera scenario" (phase 1), tab 4 "Piani di volo" gets **one generic plan per role** of "Cosa serve" (`PROF().tasks` minus `S.off`):
+  - aircraft = the default type of the role (editable), departure / arrival = the main BLUE base of the role (or the AEW / tanker base), field 7 = generic callsign of the role written as `TBD` (e.g. "STRIKE 1 – callsign TBD"), rules / type of flight OAT (IOAT) as for the real flights, field 18 OPAREA with the reserved area and times;
+  - route: built with the same tools (map clicks, nav points, paste box from v1.36) and the same warnings and basic-aid note; area / CAP / track as the destination of the leg in the area;
+  - shown in the masterplan / Mission pack ("Generic flight plans – callsigns and aircraft to be confirmed") and in the slides; text file of the plans;
+  - when the participants are added (phases 2–3), each real flight **takes over the generic plan of its role** (route, levels, times), callsign / aircraft / field 7 / 9 / 10 from the real flight; generic plans of roles without flights stay listed as "not staffed" (not in the flight-plan text file);
+  - saved in the event file (no participant data).
+  - Test (phase 1 only: one plan per role in tab 4, edit route, masterplan section; add participants → the flight keeps that route with its own callsign).
+
 - [ ] **Bug – CAP card, "Rotta d'ingresso": the up arrow of the field does nothing** (staff 2 Dec: only the down arrow (anticlockwise) or typing works): the field is `type="number" min="1" step="5"`, so the browser steps on 1, 6, 11 … 76: from 75 the up arrow gives 76, which the app rounds back to 75. Use `min="0" max="360" step="5"` (0 shown and saved as 360), wrap 360 → 005 and 005 → 360 with the arrows, and keep the rounding to 5°. Test (step up / step down from 075 → 080 / 070; 360 ↑ → 005; 005 ↓ → 360).
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
