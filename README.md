@@ -93,6 +93,11 @@ The generator never proposes a route: every flight plan starts as departure → 
 - Events: "Basi degli assetti" = only the departure / arrival bases of the participants (several, all equal, no meaning in the story); the base of each flight is automatic or chosen in the flights table. The RED airfields of the story are computed from the border.
 - Simple mission "Calibration" (Navigation & Training): FLIGHTCHECK P-180 from LIRE; one or more checks (VOR / TACAN / NDB, ILS, PAPI, PAR) at one of the 19 military aerodromes, filtered by what each aerodrome has.
 
+## CAP fix and racetrack (v1.40)
+
+- The CAP is drawn like a holding: the anchor is the holding fix at the end of the inbound leg, the outbound leg is on the left (left turns) or right (right turns), arrows follow the turn.
+- The fix can be typed in the CAP card: an existing point or radio aid (GIPUK, GHE), a reporting point name, coordinates (4530N01230E), radial / distance (GHE 270/25) or two radials (GHE R270 / ISA R180). The outputs write the fix with its coordinates.
+
 ## CAP stations from phase 1 (v1.39)
 
 - Events that foresee a CAP (Air Defence & AEW or Interception with "CAP in volo", DCA roles): a CAP station is generated straight away in phase 1 and can be moved, turned and edited with the "CAP" map tool before the participants exist. At Adattamento the CAP flights take the stations first (or the flight chosen in the card); flights left over get a generated CAP.

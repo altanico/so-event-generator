@@ -2,18 +2,7 @@
 
 ## Next build
 
-- [ ] **CAP anchor (fix) defined like in the manual** (staff 2 Dec, manual: "Il Fix (anchor) di ingresso può essere individuato tramite coordinate Lat/long, una radioassistenza, un punto geografico, un incrocio di radiali"): in the CAP card a field **"Fix"** with search, like the route points:
-  - **existing point / radio aid**: fixes, VOR / TACAN / NDB, VRP and military points from the nav data (`NAV.pts`, `navRes`), list while typing (e.g. "GIP" → GIPUK, "GHE" → GHE VOR/TACAN);
-  - **coordinates** typed in the usual forms (`4530N01230E`, `45 30 N 012 30 E`, `45.5 12.5`);
-  - **radial / distance** from a radio aid (`GHE 270/25` or `GHE R270 D25`);
-  - **radial intersection** of two radio aids (`GHE R270 / ISA R180`);
-  - **geographic point**: a place name from the existing point data (towns / reporting points already in the data, no new source);
-  - the chosen form is kept and written in the outputs (GCI phrase "BARCAP OVER GIPUK…", "OVER GHE 270/25", SPINS, masterplan table, kneeboard) with the coordinates in brackets; dragging the anchor on the map or "Sposta" turns it back into coordinates (or snaps to a point / aid when dropped on it); an invalid text → message, nothing moved.
-  - Test (GIPUK; GHE 270/25 → position 25 NM on the 270 radial (magnetic); two-radial intersection; coordinates; outputs carry the fix name; drag → coordinates).
-- [ ] **Bug – CAP drawn with the anchor in the centre of a turn** (staff 2 Dec, screenshot CAP UMBRA + holding-pattern figure): `capLoop` builds the racetrack around the axis anchor → far end, so the anchor ends up in the middle of the end semicircle. Draw it like a **holding with the anchor as the holding fix**: the inbound leg runs along the inbound track and **ends on the anchor**; the turn starts at the anchor; the outbound leg is parallel, on the **left** of the inbound leg for left turns and on the **right** for right turns; leg length = the CAP leg, width as today.
-  - Also: `holdRing` always orients the arrows for left turns, so a CAP set to right turns gets arrows in the wrong direction – arrows must follow the chosen turn.
-  - The ◆ rotation handle goes at the far end of the inbound leg (on the inbound track, leg length before the fix), so it lies on the line through the fix; same drawing on the map, PDF / slide maps and the public page.
-  - Test (anchor = end point of the inbound leg; outbound leg on the left / right of the inbound track by turn; arrows: inbound towards the fix, outbound away from it).
+(nothing yet)
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
@@ -56,6 +45,22 @@ Waiting for the data: the staff looks for the list of the Italian HEMS bases and
   - Route editor in the flight plan card: a list of the route points (symbol, name, type, coordinates, airway to the next point) with ▲ ▼ ✕ per row and a search box "Aggiungi punto" (type RIS… -> RISOM, VRP code / name, coordinates 4530N01230E); map and list stay in sync. On the map: click a navigation point -> popup "Aggiungi alla rotta" / "Sostituisci il punto n"; drag and insert on a leg stay; the route text (field 15) rebuilt from the list.
   - Symbols: ICAO Annex 4 standard (staff 21 Nov: no AIP GEN 2.3 legend needed).
   - Done as: map button "🧭 Navigazione ▾" opens the panel (master switch, 12 switches with their symbol: VOR / VOR-DME, VORTAC, TACAN / DME, NDB, en-route fixes, terminal fixes (off by default), FRA points, VRP, military points, military gates, lower airways, point names), counter of visible points / points appearing on zoom; choice saved in S.navL. ICAO Annex 4 SVG symbols (L.divIcon), names as labels from zoom 8 (navaids) / 9; tooltip with type, frequency, coordinates. With a flight plan open, click on a point -> popup "Aggiungi alla rotta di <cs>" (before the arrival point) or "Sostituisci il punto n". Route editor in the card: table of the points (symbol, name, type, coordinates, via) with ▲ ▼ ✕, search box "Aggiungi punto" (ident prefix, VRP / gate name, coordinates 4530N01230E / 453012N0123045E / 45.5 12.3; Enter adds the first result) and "Posizione". PDF / slide maps do not draw navigation points, so nothing to change there.
+
+## v1.40 build (2 Dec 2026) – done
+
+- [x] **CAP anchor (fix) defined like in the manual** (staff 2 Dec, manual: "Il Fix (anchor) di ingresso può essere individuato tramite coordinate Lat/long, una radioassistenza, un punto geografico, un incrocio di radiali"): in the CAP card a field **"Fix"** with search, like the route points:
+  - **existing point / radio aid**: fixes, VOR / TACAN / NDB, VRP and military points from the nav data (`NAV.pts`, `navRes`), list while typing (e.g. "GIP" → GIPUK, "GHE" → GHE VOR/TACAN);
+  - **coordinates** typed in the usual forms (`4530N01230E`, `45 30 N 012 30 E`, `45.5 12.5`);
+  - **radial / distance** from a radio aid (`GHE 270/25` or `GHE R270 D25`);
+  - **radial intersection** of two radio aids (`GHE R270 / ISA R180`);
+  - **geographic point**: a place name from the existing point data (towns / reporting points already in the data, no new source);
+  - the chosen form is kept and written in the outputs (GCI phrase "BARCAP OVER GIPUK…", "OVER GHE 270/25", SPINS, masterplan table, kneeboard) with the coordinates in brackets; dragging the anchor on the map or "Sposta" turns it back into coordinates (or snaps to a point / aid when dropped on it); an invalid text → message, nothing moved.
+  - Test (GIPUK; GHE 270/25 → position 25 NM on the 270 radial (magnetic); two-radial intersection; coordinates; outputs carry the fix name; drag → coordinates).
+- [x] **Bug – CAP drawn with the anchor in the centre of a turn** (staff 2 Dec, screenshot CAP UMBRA + holding-pattern figure): `capLoop` builds the racetrack around the axis anchor → far end, so the anchor ends up in the middle of the end semicircle. Draw it like a **holding with the anchor as the holding fix**: the inbound leg runs along the inbound track and **ends on the anchor**; the turn starts at the anchor; the outbound leg is parallel, on the **left** of the inbound leg for left turns and on the **right** for right turns; leg length = the CAP leg, width as today.
+  - Also: `holdRing` always orients the arrows for left turns, so a CAP set to right turns gets arrows in the wrong direction – arrows must follow the chosen turn.
+  - The ◆ rotation handle goes at the far end of the inbound leg (on the inbound track, leg length before the fix), so it lies on the line through the fix; same drawing on the map, PDF / slide maps and the public page.
+  - Test (anchor = end point of the inbound leg; outbound leg on the left / right of the inbound track by turn; arrows: inbound towards the fix, outbound away from it).
+  - Done as (v1.40): `capLoop` rewritten (inbound leg P0 → fix, turn at the fix, outbound on the turn side, 5 NM wide, arrows inbound / outbound, also for right turns); `fixParse()` / `fixSuggest()` / `capFixApply()` (radials in °M → true with the CAS magnetic variation), "Fix (ancoraggio)" field with suggestions in the CAP card; `a.fix` carried by `capManApply` / stations; anchor text "FIX (coordinates)" in `t.caps`, GCI phrase, SPINS, masterplan, kneeboard; drag / "Sposta" → coordinates, or the point / aid when dropped within 0.5 NM. Test cap.js.
 
 ## v1.39 build (2 Dec 2026) – done
 
