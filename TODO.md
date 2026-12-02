@@ -2,14 +2,7 @@
 
 ## Next build
 
-- [ ] **CAP set by hand on the map** (staff 2 Dec: "impostarla sulla mappa manualmente, in qualsiasi missione sia prevista la CAP"): today the CAPs are only placed by the generator (ID with launch "CAP", AEW with "CAP", DCA / OCA / ESCORT flights – `A('CAP', …)`, `capLoop`, `t.caps`). In every mission that has a CAP (events and simple missions):
-  - **move**: map tool "Imposta CAP" – drag the anchor of a CAP, or select the CAP and click its new anchor on the map; the racetrack is redrawn live;
-  - **edit** in a small card (panel, and popup on the map): CAP type (BarCAP / TARCAP / HAVCAP / … from `CAP_DESC`), levels, inbound track (or "towards the threat" as today), leg length, turn direction, assigned flight;
-  - **orientation** (staff 2 Dec): set the racetrack orientation also on the map – a rotation handle at the far end of the racetrack (drag to turn it around the anchor, the inbound track shown live in degrees magnetic, snapping to 5°), or the inbound track typed in the card; the HOT leg / threat axis follows; "towards the threat" brings back the automatic orientation;
-  - **add / remove**: "Aggiungi CAP" + click on the map (only when the mission has fighters that fly a CAP), delete a CAP the planner added;
-  - manual CAPs are **kept** when the scenario is regenerated or the flights change (locked, like the other manual edits); outside the reserved areas or the level band → warning, never moved automatically (no snap on manual CAPs);
-  - every output follows: map, masterplan "CAPs" table, SPINS, GCI pack (assignment phraseology), kneeboard of the flight; saved in the event file (no participant data).
-  - Test (move anchor → new position in `t.caps` / GCI text; rotate → inbound track in `t.caps`, SPINS and GCI text; edit levels / inbound / leg / turn; add + remove; regenerate keeps it; warning outside the areas).
+(nothing yet)
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
@@ -52,6 +45,18 @@ Waiting for the data: the staff looks for the list of the Italian HEMS bases and
   - Route editor in the flight plan card: a list of the route points (symbol, name, type, coordinates, airway to the next point) with ▲ ▼ ✕ per row and a search box "Aggiungi punto" (type RIS… -> RISOM, VRP code / name, coordinates 4530N01230E); map and list stay in sync. On the map: click a navigation point -> popup "Aggiungi alla rotta" / "Sostituisci il punto n"; drag and insert on a leg stay; the route text (field 15) rebuilt from the list.
   - Symbols: ICAO Annex 4 standard (staff 21 Nov: no AIP GEN 2.3 legend needed).
   - Done as: map button "🧭 Navigazione ▾" opens the panel (master switch, 12 switches with their symbol: VOR / VOR-DME, VORTAC, TACAN / DME, NDB, en-route fixes, terminal fixes (off by default), FRA points, VRP, military points, military gates, lower airways, point names), counter of visible points / points appearing on zoom; choice saved in S.navL. ICAO Annex 4 SVG symbols (L.divIcon), names as labels from zoom 8 (navaids) / 9; tooltip with type, frequency, coordinates. With a flight plan open, click on a point -> popup "Aggiungi alla rotta di <cs>" (before the arrival point) or "Sostituisci il punto n". Route editor in the card: table of the points (symbol, name, type, coordinates, via) with ▲ ▼ ✕, search box "Aggiungi punto" (ident prefix, VRP / gate name, coordinates 4530N01230E / 453012N0123045E / 45.5 12.3; Enter adds the first result) and "Posizione". PDF / slide maps do not draw navigation points, so nothing to change there.
+
+## v1.38 build (2 Dec 2026) – done
+
+- [x] **CAP set by hand on the map** (staff 2 Dec: "impostarla sulla mappa manualmente, in qualsiasi missione sia prevista la CAP"): today the CAPs are only placed by the generator (ID with launch "CAP", AEW with "CAP", DCA / OCA / ESCORT flights – `A('CAP', …)`, `capLoop`, `t.caps`). In every mission that has a CAP (events and simple missions):
+  - **move**: map tool "Imposta CAP" – drag the anchor of a CAP, or select the CAP and click its new anchor on the map; the racetrack is redrawn live;
+  - **edit** in a small card (panel, and popup on the map): CAP type (BarCAP / TARCAP / HAVCAP / … from `CAP_DESC`), levels, inbound track (or "towards the threat" as today), leg length, turn direction, assigned flight;
+  - **orientation** (staff 2 Dec): set the racetrack orientation also on the map – a rotation handle at the far end of the racetrack (drag to turn it around the anchor, the inbound track shown live in degrees magnetic, snapping to 5°), or the inbound track typed in the card; the HOT leg / threat axis follows; "towards the threat" brings back the automatic orientation;
+  - **add / remove**: "Aggiungi CAP" + click on the map (only when the mission has fighters that fly a CAP), delete a CAP the planner added;
+  - manual CAPs are **kept** when the scenario is regenerated or the flights change (locked, like the other manual edits); outside the reserved areas or the level band → warning, never moved automatically (no snap on manual CAPs);
+  - every output follows: map, masterplan "CAPs" table, SPINS, GCI pack (assignment phraseology), kneeboard of the flight; saved in the event file (no participant data).
+  - Test (move anchor → new position in `t.caps` / GCI text; rotate → inbound track in `t.caps`, SPINS and GCI text; edit levels / inbound / leg / turn; add + remove; regenerate keeps it; warning outside the areas).
+  - Done as (v1.38): map tool "CAP" (`capWinHtml`, rail button when the mission has a CAP or a DCA / OCA / ESCORT / QRA / SMI flight); `S.capMan` (`mods` keyed by flight callsign at creation or order, `add` list) applied by `capManApply()` before `applyGCI` in every pipeline (also `fitAirspace` before the GCI pack so the anchors in `t.caps` are the snapped ones); manual CAPs skipped by `fitAirspace` / `snapAll`; `capSet` / `capAdd` / `capDel` / `capReset`; draggable anchor and ◆ rotation handle (5° magnetic steps); `capLoop` right turns; inbound printed in °M in the masterplan table, SPINS and GCI phrase (turn direction from the CAP); CAP line in the kneeboard of the flight. Test cap.js.
 
 ## v1.37 build (26 Nov 2026) – done
 

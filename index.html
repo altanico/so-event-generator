@@ -173,6 +173,7 @@ details summary{cursor:pointer;margin:6px 0}
 @media (max-width:900px){.pub{grid-template-columns:1fr}}
 @media (max-width:700px){.hero-in{flex-direction:column;align-items:flex-start}.hero h1{font-size:26px}.factions{grid-template-columns:1fr}.dl button{min-width:0;flex:1 1 100%}}
 @media (max-width:900px){#staffview{height:auto;overflow:visible}main{grid-template-columns:1fr;grid-template-rows:auto 60vh;height:auto}#mapwrap{height:60vh;position:sticky;top:0}#panel{overflow:visible}}
+  .capcard{border:1px solid #e2e8f0;border-radius:8px;padding:6px 8px;margin-bottom:6px;cursor:pointer}.capcard.on{border-color:var(--ivao,#0d2c99);background:#f5f7ff;cursor:default}.capgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;margin-top:6px}.capgrid label{font-size:11.5px;margin:0}.capgrid input,.capgrid select{width:100%}.capchk{display:flex;align-items:center;gap:4px;align-self:end}
 #faqdd{position:absolute;left:0;right:0;top:100%;z-index:30;background:#fff;border:1px solid var(--ivao,#0d2c99);border-radius:8px;box-shadow:0 6px 18px rgba(15,23,42,.18);max-height:260px;overflow:auto;margin-top:2px}#faqdd [data-faqpick]{padding:6px 8px;cursor:pointer;font-size:12.5px;border-bottom:1px solid #eef2f7}#faqdd [data-faqpick].on,#faqdd [data-faqpick]:hover{background:#eef2ff}#faqdd .faqok{color:#16a34a;font-weight:700}
 </style>
 </head>
@@ -718,7 +719,8 @@ function holdLoop(a) { // a: TRACK airspace element or a published track definit
   if (t && t.ap1) { const h = holdRing(t.ap1, t.tp1, t.ap2, t.tp2); h.marks = [[t.ap1, 'AP1'], [t.tp1, 'TP1'], [t.ap2, 'AP2'], [t.tp2, 'TP2']]; return h; }
   const p = a.pts[0], q = a.pts[a.pts.length - 1], b = bearing(p, q), w = (a.w || 7) * 1.852 / 2; // inbound leg on the right of the axis, outbound on the left
   const h = holdRing(dest(q, b + 90, w), dest(q, b - 90, w), dest(p, b - 90, w), dest(p, b + 90, w)); h.marks = []; return h; }
-const capLoop = a => holdLoop({ pts: [dest(a.pts[0], a.cap.inbound + 180, a.cap.leg * 1.852), a.pts[0]], w: 5 }); // CAP racetrack: inbound (HOT) leg ends at the anchor
+const capLoop = a => { const c = a.cap, p = dest(a.pts[0], c.inbound + 180, c.leg * 1.852), q = a.pts[0]; if (c.turn !== 'RIGHT') return holdLoop({ pts: [p, q], w: 5 }); // CAP racetrack: inbound (HOT) leg ends at the anchor
+  const b = bearing(p, q), w = 5 * 1.852 / 2, h = holdRing(dest(q, b - 90, w), dest(q, b + 90, w), dest(p, b + 90, w), dest(p, b - 90, w)); h.marks = []; return h; }; // right turns: mirror image
 const arrowPts = (x, size = 3) => [dest(x.p, x.brg + 150, size), x.p, dest(x.p, x.brg - 150, size)];
 const trkShape = t => holdLoop(t).ring;
 const holdPts = h => h.ring || h.line;
@@ -960,17 +962,17 @@ function containmentIssues() {
 function fitAirspace(t) { // CAP / tracks / orbits: keep them in a reserved area whose vertical limits contain their altitude
   if (!t || !RES().length) return;
   const fitQ = (q, alt) => { const a = flRange(alt); return !a || zFit(q, a); };
-  if (cusLocked() || manualRes()) { const lk = cusLocked() || manualRes(); t.airspace.forEach(a => { if (!SNAP_AST.includes(a.type) || a.pub || !a.alt || lk.some(q => fitQ(q, a.alt))) return;
+  if (cusLocked() || manualRes()) { const lk = cusLocked() || manualRes(); t.airspace.forEach(a => { if (!SNAP_AST.includes(a.type) || a.pub || a.man || !a.alt || lk.some(q => fitQ(q, a.alt))) return;
       const z = lk.find(q => a.pts.some(p => pip(p, q.poly))) || lk[0], lo = zLo(z.lower), hi = Math.min(zLimit(z.upper), 600), r = flRange(a.alt) || [lo, hi];
       let a0 = Math.max(r[0], lo), a1 = Math.min(r[1], hi); if (a0 > a1) { a1 = hi; a0 = Math.max(lo, hi - 40); } a.alt = a0 === a1 ? `FL${String(a0).padStart(3, '0')}` : `FL${String(a0).padStart(3, '0')}-FL${String(a1).padStart(3, '0')}`; }); }
-  t.airspace.forEach(a => { if (cusLocked() || manualRes() || !SNAP_AST.includes(a.type) || a.pub || !a.alt || RES().some(q => fitQ(q, a.alt))) return; // no reserved area for this level: add the nearest one that has it
+  t.airspace.forEach(a => { if (cusLocked() || manualRes() || !SNAP_AST.includes(a.type) || a.pub || a.man || !a.alt || RES().some(q => fitQ(q, a.alt))) return; // no reserved area for this level: add the nearest one that has it
     const c = LIB().filter(q => q.type !== 'P' && q.type !== 'COR' && lvOk(q) && (q.type !== 'IND' || a.type === 'ORBIT') && fitQ(q, a.alt)).map(q => [q, dist(a.pts[0], centroid(q.poly))]).filter(x => x[1] < 250).sort((x, y) => x[1] - y[1])[0];
     if (c) S.reserved = fixConfigs([...new Set([...(S.reserved || []), c[0].id])]); });
-  t.airspace.forEach(a => { if (SNAP_AST.includes(a.type) && !a.pub) a.pts = a.pts.map(p => snapRes(p, a.alt)); }); }
+  t.airspace.forEach(a => { if (SNAP_AST.includes(a.type) && !a.pub && !a.man) a.pts = a.pts.map(p => snapRes(p, a.alt)); }); }
 function snapAll() {
   S.zones.forEach(z => z.center = snapRes(z.center));
   if (S.t) { S.t.threats.forEach(x => x.pos = snapRes(x.pos)); S.t.objectives.forEach(o => { if (o.type !== 'ALIFT' && o.type !== 'WATER') o.pos = snapRes(o.pos); });
-    S.t.airspace.forEach(a => { if (SNAP_AST.includes(a.type) && !a.pub) a.pts = a.pts.map(p => snapRes(p, a.alt)); }); }
+    S.t.airspace.forEach(a => { if (SNAP_AST.includes(a.type) && !a.pub && !a.man) a.pts = a.pts.map(p => snapRes(p, a.alt)); }); }
   save();
 }
 // ---- frequencies ----
@@ -2974,6 +2976,64 @@ const GCI_CHECK = {
 const CTRL_TYPE = { SMI: 'Close positive control, speed matched, low level (slow mover interception)', QRA: 'Close positive control (intercept) until TALLY / JUDY', DCA: 'Loose control – BULLSEYE / BRAA format, advisory', OCA: 'Broadcast control – BULLSEYE format', ESCORT: 'Broadcast control – BULLSEYE format', SEAD: 'Broadcast control – BULLSEYE format', STRIKE: 'Broadcast control – BULLSEYE format', RECEIVER: 'RV ALPHA: close positive control to 1 NM behind the tanker; other RVs: loose / advisory', AAR: 'Advisory (traffic information, tanker position)', LOWSLOW: 'Close positive control (intercept)' };
 function capTypeFor(t) { const has = k => t.flights.some(f => f.task === k); return has('AEW') || has('AAR') ? 'HAVCAP' : has('CSAR') ? 'ResCAP' : has('STRIKE') || has('SEAD') ? 'TarCAP' : 'BarCAP'; }
 const CAP_DESC = { BarCAP: 'Barrier CAP on the threat axis, protects an airspace for a set time', HAVCAP: 'High asset value CAP: protects the AEW and the tankers', ResCAP: 'Rescue CAP: protects the CSAR task force and the isolated personnel', TarCAP: 'Target CAP near the target, protects the attack aircraft from enemy fighters', ForCAP: 'Force CAP: escort of the strike package' };
+// ---- v1.38: CAP set by hand on the map (staff 2 Dec): position, orientation (inbound track), type, levels, leg, turn, flight; CAPs added by the planner ----
+// S.capMan = { mods: { key: { pos, alt, capType, inb (true °, null = towards the threat), leg, turn, fk } }, add: [{ id, name, pos, alt, capType, inb, leg, turn, fk }] }
+// key of a generated CAP: its flight (callsign at creation, stable when the scenario is rebuilt) or its order; manual CAPs are never snapped or moved by the generator
+const CAP_TASKS = ['DCA', 'OCA', 'ESCORT', 'QRA', 'SMI'], CAP_TYPES = ['BarCAP', 'TarCAP', 'HAVCAP', 'ResCAP', 'DCA CAP'];
+const fKey = f => f ? String(f.cs0 || f.cs || f.id) : '';
+function capManApply(t) { if (!t) return; const M = S.capMan || {}, mods = M.mods || {};
+  t.airspace = t.airspace.filter(a => !(a.type === 'CAP' && a.add));
+  t.airspace.filter(a => a.type === 'CAP').forEach((a, i) => { const f = t.flights.find(x => x.id === a.flight); a.ckey = f ? 'F:' + fKey(f) : 'N:' + i; const m = mods[a.ckey]; if (!m || !a.gen) a.gen = { pos: a.pts[0].slice(), alt: a.alt, capType: a.capType || null, flight: a.gen ? a.gen.flight : a.flight };
+    if (!m) { a.man = false; a.manInb = a.manLeg = a.manTurn = null; a.flight = a.gen.flight; return; }
+    a.pts = [(m && m.pos ? m.pos : a.gen.pos).slice()]; a.alt = m && m.alt ? m.alt : a.gen.alt; a.capType = (m && m.capType) || a.gen.capType || a.capType;
+    if (m && m.fk !== undefined) { const g = t.flights.find(x => fKey(x) === m.fk); a.flight = g ? g.id : null; } else a.flight = a.gen.flight;
+    a.manInb = m && m.inb != null ? m.inb : null; a.manLeg = m && m.leg ? m.leg : null; a.manTurn = m && m.turn ? m.turn : null; a.man = !!m; });
+  (M.add || []).forEach(c => { const g = c.fk && t.flights.find(x => fKey(x) === c.fk);
+    t.airspace.push({ id: c.id, type: 'CAP', name: c.name, pts: [c.pos.slice()], alt: c.alt, capType: c.capType, flight: g ? g.id : null, add: 1, man: 1, ckey: 'A:' + c.id, manInb: c.inb != null ? c.inb : null, manLeg: c.leg || null, manTurn: c.turn || null }); }); }
+const capOf = key => S.t && S.t.airspace.find(a => a.type === 'CAP' && a.ckey === key);
+function capRefresh() { if (!S.t) return; capManApply(S.t); fitAirspace(S.t); applyGCI(S.t); save(); drawMap(); renderMapTools(); if (TAB !== 'scenario' || isFree()) renderPanel(); }
+function capSet(key, patch) { S.capMan = S.capMan || { mods: {}, add: [] }; S.capMan.mods = S.capMan.mods || {}; S.capMan.add = S.capMan.add || [];
+  if (key.startsWith('A:')) { const c = S.capMan.add.find(x => 'A:' + x.id === key); if (c) Object.assign(c, patch); }
+  else S.capMan.mods[key] = Object.assign({}, S.capMan.mods[key], patch);
+  CAPSEL = key; capRefresh(); }
+function capAdd(pos) { if (!S.t) return; S.capMan = S.capMan || { mods: {}, add: [] }; S.capMan.add = S.capMan.add || [];
+  const f = S.t.flights.find(x => CAP_TASKS.includes(x.task)), id = 'CAPM' + Date.now().toString(36).slice(-5);
+  S.capMan.add.push({ id, name: `CAP ${pick(WORDS)}`, pos: pos.slice(), alt: 'FL250-FL300', capType: capTypeFor(S.t), inb: null, leg: 15, turn: 'LEFT', fk: f ? fKey(f) : '' }); CAPSEL = 'A:' + id; capRefresh(); return CAPSEL; }
+function capDel(key) { if (!S.capMan || !key.startsWith('A:')) return; S.capMan.add = (S.capMan.add || []).filter(x => 'A:' + x.id !== key); if (CAPSEL === key) CAPSEL = ''; capRefresh(); }
+function capReset(key) { if (S.capMan && S.capMan.mods) delete S.capMan.mods[key]; capRefresh(); }
+const capCan = () => !!(S && S.t && (S.t.airspace.some(a => a.type === 'CAP') || S.t.flights.some(f => CAP_TASKS.includes(f.task))));
+function capWarn(a) { const w = [], r = flRange(a.alt);
+  if (RES().length && !RES().some(q => pip(a.pts[0], q.poly))) w.push('fuori dalle aree riservate');
+  else if (r && RES().length && !RES().some(q => pip(a.pts[0], q.poly) && zFit(q, r))) w.push("livelli fuori dai limiti dell'area");
+  const lv = S.meta && S.meta.levels; if (r && lv && (r[0] < lv[0] || r[1] > lv[1])) w.push('livelli fuori dalla fascia scelta'); return w; }
+const magOf = trueB => +magHdg(trueB), trueOf = magB => ((+magB + casCfg().magvar) % 360 + 360) % 360;
+function capWinHtml() { const caps = (S.t ? S.t.airspace.filter(a => a.type === 'CAP') : []); if (CAPSEL && !caps.some(a => a.ckey === CAPSEL)) CAPSEL = ''; if (!CAPSEL && caps[0]) CAPSEL = caps[0].ckey;
+  const fls = S.t ? S.t.flights.filter(f => CAP_TASKS.includes(f.task) || caps.some(a => a.flight === f.id)) : [];
+  const card = a => { const k = esc(a.ckey), on = a.ckey === CAPSEL, w = capWarn(a), inbAuto = a.manInb == null;
+    return `<div class="capcard${on ? ' on' : ''}" data-capsel="${k}"><div class="row" style="align-items:center;gap:6px"><b style="flex:1">${esc(a.name)}</b>${a.man ? '<span class="muted" style="font-size:11px">manuale</span>' : ''}${a.add ? `<button class="b sm shrink" data-capdel="${k}" title="Elimina questa CAP">Elimina</button>` : a.man ? `<button class="b sm shrink" data-capreset="${k}" title="Torna alla CAP generata">Ripristina</button>` : ''}</div>
+      ${on ? `<div class="capgrid"><label>Tipo<select data-capf="${k}|capType">${CAP_TYPES.concat(CAP_TYPES.includes(a.capType) ? [] : [a.capType]).filter(Boolean).map(x => `<option ${x === a.capType ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
+        <label>Livelli<input data-capf="${k}|alt" value="${esc(a.alt || '')}" placeholder="FL250-FL300"></label>
+        <label>Rotta d'ingresso (°M)<input data-capf="${k}|inb" type="number" min="1" max="360" step="5" value="${a.cap ? magOf(a.cap.inbound) : ''}"></label>
+        <label class="capchk"><input type="checkbox" data-capf="${k}|auto" ${inbAuto ? 'checked' : ''} style="width:auto"> verso la minaccia</label>
+        <label>Lato (NM)<input data-capf="${k}|leg" type="number" min="5" max="60" value="${a.cap ? a.cap.leg : 15}"></label>
+        <label>Virate<select data-capf="${k}|turn"><option value="LEFT" ${!a.cap || a.cap.turn !== 'RIGHT' ? 'selected' : ''}>a sinistra</option><option value="RIGHT" ${a.cap && a.cap.turn === 'RIGHT' ? 'selected' : ''}>a destra</option></select></label>
+        <label style="grid-column:1/-1">Volo<select data-capf="${k}|fk"><option value="">— nessuno —</option>${fls.map(f => `<option value="${esc(fKey(f))}" ${a.flight === f.id ? 'selected' : ''}>${esc(f.cs)} · ${esc(f.task)}</option>`).join('')}</select></label></div>
+        <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><button class="b sm shrink ${ADDMODE === 'cap:move' ? 'primary' : ''}" data-addmode="cap:move">Sposta: clic sulla mappa</button></div>
+        <div class="muted" style="font-size:11px;margin-top:4px">Sulla mappa: trascina il punto di ancoraggio per spostarla, la maniglia ◆ all'altra estremità per ruotarla.</div>` : `<div class="muted" style="font-size:11.5px">${esc(a.capType || 'CAP')} · ${esc(a.alt || '')}${a.cap ? ` · ingresso ${String(magOf(a.cap.inbound)).padStart(3, '0')}°M` : ''}</div>`}
+      ${w.length ? `<div style="color:#b45309;font-size:11.5px;margin-top:4px">⚠ ${esc(w.join(' · '))}</div>` : ''}</div>`; };
+  return `${caps.map(card).join('') || '<div class="muted" style="font-size:12.5px">Nessuna CAP in questa missione.</div>'}
+    <button class="b sm ${ADDMODE === 'cap:add' ? 'primary' : ''}" data-addmode="cap:add" style="width:100%;margin-top:6px">＋ Aggiungi CAP (clic sulla mappa)</button>`; }
+let CAPSEL = '';
+document.addEventListener('click', e => { const t = e.target.closest('[data-capdel],[data-capreset],[data-capsel]'); if (!t || !document.getElementById('maptools') || !document.getElementById('maptools').contains(t)) return;
+  if (t.dataset.capdel) { e.preventDefault(); capDel(t.dataset.capdel); return; } if (t.dataset.capreset) { e.preventDefault(); capReset(t.dataset.capreset); return; }
+  if (t.dataset.capsel && t.dataset.capsel !== CAPSEL && !e.target.closest('input,select,button')) { CAPSEL = t.dataset.capsel; renderMapTools(); drawMap(); } });
+document.addEventListener('change', e => { const d = e.target.dataset && e.target.dataset.capf; if (!d) return; const [key, fld] = d.split('|'), v = e.target.type === 'checkbox' ? e.target.checked : e.target.value, a = capOf(key);
+  if (fld === 'alt') capSet(key, { alt: String(v).toUpperCase().replace(/\s+/g, '') });
+  else if (fld === 'capType' || fld === 'turn' || fld === 'fk') capSet(key, { [fld]: v });
+  else if (fld === 'leg') capSet(key, { leg: Math.max(5, Math.min(60, +v || 15)) });
+  else if (fld === 'inb') capSet(key, { inb: trueOf(Math.round((+v || 360) / 5) * 5), pos: a ? a.pts[0].slice() : undefined });
+  else if (fld === 'auto') capSet(key, { inb: v ? null : (a && a.cap ? a.cap.inbound : 0) }); });
+
 function applyGCI(t) {
   if (!t) return; const g = geom(), gci = t.c2.find(c => ['GCI', 'AEW'].includes(c.key)), ctl = gci ? gci.cs.replace(/ RADAR$/, '') : gciCs(), ctlFreq = gci && gci.freq && gci.freq !== 'TBD' ? gci.freq : BLANK;
   const fl = id => t.flights.find(f => f.id === id), aa = t.flights.filter(f => ['QRA', 'SMI', 'DCA', 'OCA', 'ESCORT', 'LOWSLOW', 'AEW', 'TARGET'].includes(f.task));
@@ -2994,8 +3054,8 @@ function applyGCI(t) {
     else { const np = x.newPos || x.pos; x.inject = { at: tm, pos: np }; injects.push([`H+${String(tm).padStart(2, '0')}`, `${ctl} → ${f.cs}`, `Update – ${x.name.replace(/ \(last known position\)$/, '')} has relocated: new position ${fmtLL(np)} (${Math.round(dist(x.pos, np) / 1.852)} NM ${Math.round(bearing(x.pos, np))}° from the last known position).`]); } });
   injects.sort((a, b) => timeKey(a[0]) - timeKey(b[0]));
   // CAP types and geometry: anchor, inbound track towards the threat (HOT leg), 15 NM leg, LEFT turns
-  const capT = capTypeFor(t); t.airspace.filter(a => a.type === 'CAP').forEach(a => { a.capType = a.capType || capT; const inb = Math.round(bearing(a.pts[0], g.redC)); a.cap = { inbound: inb, leg: 15, turn: 'LEFT', hot: inb }; });
-  const caps = t.airspace.filter(a => a.type === 'CAP').map(a => ({ name: a.name, cs: (fl(a.flight) || {}).cs || '', type: a.capType, desc: CAP_DESC[a.capType] || '', anchor: fmtLL(a.pts[0]), alt: a.alt, inbound: a.cap.inbound, leg: a.cap.leg, turn: a.cap.turn }));
+  const capT = capTypeFor(t); t.airspace.filter(a => a.type === 'CAP').forEach(a => { a.capType = a.capType || capT; const inb = Math.round(bearing(a.pts[0], g.redC)); const ib = a.manInb != null ? a.manInb : inb; a.cap = { inbound: ib, leg: a.manLeg || 15, turn: a.manTurn || 'LEFT', hot: ib }; });
+  const caps = t.airspace.filter(a => a.type === 'CAP').map(a => ({ name: a.name, cs: (fl(a.flight) || {}).cs || '', type: a.capType, desc: CAP_DESC[a.capType] || '', anchor: fmtLL(a.pts[0]), alt: a.alt, inbound: magOf(a.cap.inbound), leg: a.cap.leg, turn: a.cap.turn, auto: a.manInb == null, flight: a.flight }));
   const blocks = aa.length ? { blue: '0–4', red: '5–9', note: 'BLUE flies the levels ending in 0–4 of each ten-level band (e.g. FL200–FL240), RED / target the levels ending in 5–9 (FL250–FL290).' } : null;
   const kill = aa.some(f => ['DCA', 'OCA', 'ESCORT'].includes(f.task)) ? ['Kill: FOX 3 called on frequency with radar lock inside 20 NM; FOX 2 inside 5 NM with TALLY; guns inside 1 NM in the rear quarter.', `Kill removal: the killed aircraft calls "${'callsign'} DEAD", leaves the fight 1000 ft below its block and flies to the regeneration point.`, 'Regeneration: 30 NM behind its own CAP / anchor point, 3 minutes, then re-enter with a new playtime call.', 'Timeout: 3 minutes without a valid shot = TERMINATE that engagement.'] : [];
   const control = [...new Set(t.flights.map(f => f.task))].filter(k => CTRL_TYPE[k]).map(k => [ROLES[k], CTRL_TYPE[k]]);
@@ -3016,7 +3076,7 @@ function applyGCI(t) {
     ph.push(['Resolution', q.task === 'LAND' ? [[`${c}, ${ctl}`, `YOUR TASK IS INTERVENTION TO LAND IN ${q.land || blank}`], [`${ctl}, ${c}`, `ROGER, TASK IS INTERVENTION TO LAND IN ${q.land || blank}`], [`${blank}, ${c}`, 'FOLLOW, FOLLOW … YOU LAND, YOU LAND'], [`${ctl}, ${c}`, `TARGET HAS LANDED, REQUEST RECOVERY TO ${q.base || blank}`]]
       : q.task === 'ESCORT' ? [[`${c}, ${ctl}`, 'YOUR TASK IS ESCORT UNTIL FIR LIMIT'], [`${ctl}, ${c}`, 'REACHING LIMIT'], [`${c}, ${ctl}`, `TANGO SCRAMBLE TERMINATED, RTB VIA ${q.base || blank} DIRECT`]]
       : [[`${c}, ${ctl}`, 'APPLY VIS 1 AND REPORT IF THE TARGET IS COMPLIANT'], [`121.500`, `AIRCRAFT WITH REGISTRATION ${blank} ${blank}, YOU HAVE BEEN INTERCEPTED BY ITALIAN AIR FORCE, IF YOU READ ME CONTACT ME ON GUARD FREQUENCY 121.500`], [`${ctl}, ${c}`, 'TARGET IS COMPLIANT'], [`${c}, ${ctl}`, `TANGO SCRAMBLE TERMINATED, RTB VIA ${q.base || blank} DIRECT`]]]); });
-  t.caps = caps; caps.forEach(c => { if (!c.cs) return; ph.push([`CAP assignment – ${c.cs}`, [[`${c.cs}, ${ctl}`, `${c.type.toUpperCase()} OVER ${c.anchor}, LEFT TURN, INBOUND TRACK ${String(c.inbound).padStart(3, '0')}, LEG ${c.leg} MILES, ${c.alt}`], [`${ctl}, ${c.cs}`, 'REQUEST PICTURE'], [`${c.cs}, ${ctl}`, `PICTURE CLEAN`], [`${c.cs}, ${ctl}`, `NEW PICTURE SINGLE GROUP BULLSEYE ${blank}, ${blank}, ${blank}, TRACKING ${blank}, BOGEY, NEW TASK VID`], [`${c.cs}, ${ctl}`, 'RECAP AS FRAGGED']]]); });
+  t.caps = caps; caps.forEach(c => { if (!c.cs) return; ph.push([`CAP assignment – ${c.cs}`, [[`${c.cs}, ${ctl}`, `${c.type.toUpperCase()} OVER ${c.anchor}, ${c.turn === 'RIGHT' ? 'RIGHT' : 'LEFT'} TURN, INBOUND TRACK ${String(c.inbound).padStart(3, '0')}, LEG ${c.leg} MILES, ${c.alt}`], [`${ctl}, ${c.cs}`, 'REQUEST PICTURE'], [`${c.cs}, ${ctl}`, `PICTURE CLEAN`], [`${c.cs}, ${ctl}`, `NEW PICTURE SINGLE GROUP BULLSEYE ${blank}, ${blank}, ${blank}, TRACKING ${blank}, BOGEY, NEW TASK VID`], [`${c.cs}, ${ctl}`, 'RECAP AS FRAGGED']]]); });
   const need = scr.length || caps.length || aa.length || dynInj.length;
   t.gci = need ? { ctl, ctlFreq, scr, injects, auth: authTables(), control, blocks, kill, card, ph, checklists: { ...GCI_CHECK, intercept: GCI_CHECK.intercept.filter(x => authOn() || x !== 'Authentication'), cap: GCI_CHECK.cap.filter(x => authOn() || x !== 'Authentication'), aar: GCI_CHECK.aar.filter(x => authOn() || x !== 'Authentication') } } : null;
   // SPINS / ROE lines (masterplan)
@@ -3027,7 +3087,7 @@ function applyGCI(t) {
     kill.forEach(k => sp.push(k));
     if (scr.length) sp.push(`QRA: TANGO SCRAMBLE ORDER from TWR or the briefed channel (format in the GCI pack, dynamic items given live). Exit gates 15 NM from the base: NOVEMBER, ECHO, SIERRA, WHISKEY. Interceptors fly IOAT until the task is complete, then RTB IFR or VOAT.`);
     if (scr.length) sp.push('VID data in this order: aircraft type, colours / markings, heading, level, speed, weapons / configuration (military), registration.');
-    caps.forEach(c => sp.push(`${c.cs || c.name}: ${c.type} (${c.desc}) – anchor ${c.anchor}, inbound ${String(c.inbound).padStart(3, '0')}, leg ${c.leg} NM, LEFT turns, ${c.alt}; HOT leg towards the threat.`)); }
+    caps.forEach(c => sp.push(`${c.cs || c.name}: ${c.type} (${c.desc}) – anchor ${c.anchor}, inbound ${String(c.inbound).padStart(3, '0')}°M, leg ${c.leg} NM, ${c.turn === 'RIGHT' ? 'RIGHT' : 'LEFT'} turns, ${c.alt}; HOT leg ${c.auto ? 'towards the threat' : 'on the inbound track'}.`)); }
 }
 /* =====================================================================
    5y. AAR / HAAR CARDS (IVAO Italia Manuale AAR v2.0): RV type (default ALPHA with a GCI, otherwise ECHO;
@@ -3120,7 +3180,7 @@ function tailor() {
   if (unknown.length) el.warnings.unshift(`${unknown.length} pilota/i con tipo velivolo non riconosciuto: definiscilo nella scheda Partecipanti.`);
   if (!flights.length) el.warnings.unshift('Nessun pilota valido nel roster.');
   S.t = { flights, ...el, c2: buildC2(flights, assigned), ...buildTexts(flights, assigned, el) };
-  assignFreqs(true); loApply(S.t); applyCAS(S.t); applyPR(S.t); applySAR(S.t); applyAIB(S.t); applyGCI(S.t); aarApply(S.t); gcaApply(S.t); applyAuth(S.t); fitAirspace(S.t); casDeconfAll();
+  assignFreqs(true); loApply(S.t); applyCAS(S.t); applyPR(S.t); applySAR(S.t); applyAIB(S.t); capManApply(S.t); fitAirspace(S.t); applyGCI(S.t); aarApply(S.t); gcaApply(S.t); applyAuth(S.t); fitAirspace(S.t); casDeconfAll();
   save(); renderAll(true); toast('Scenario adattato ai partecipanti');
 }
 function regenFromTasks() { // keep flights/tasks edited by the user, rebuild threats & texts
@@ -3129,7 +3189,7 @@ function regenFromTasks() { // keep flights/tasks edited by the user, rebuild th
   flights.forEach(f => { assigned[f.task] = (assigned[f.task] || 0) + 1; f.pkg = PKG_OF[f.task] || 'S'; });
   const el = generateElements(flights);
   S.t = { ...S.t, ...el, c2: buildC2(flights, assigned), ...buildTexts(flights, assigned, el) };
-  assignFreqs(true); loApply(S.t); applyCAS(S.t); applyPR(S.t); applySAR(S.t); applyAIB(S.t); applyGCI(S.t); aarApply(S.t); gcaApply(S.t); applyAuth(S.t); fitAirspace(S.t); casDeconfAll();
+  assignFreqs(true); loApply(S.t); applyCAS(S.t); applyPR(S.t); applySAR(S.t); applyAIB(S.t); capManApply(S.t); fitAirspace(S.t); applyGCI(S.t); aarApply(S.t); gcaApply(S.t); applyAuth(S.t); fitAirspace(S.t); casDeconfAll();
   save(); renderAll(true); toast('Minacce rigenerate dai task');
 }
 
@@ -3346,7 +3406,16 @@ function drawMap(fit) {
     for (const a of S.t.airspace) { if (a.type === 'ROUTE' && isFree() && FREE().mis === 'NAV') continue; // simple navigation: the route of the flight plan is the only route
       const c = '#0284C7';
       if (a.type === 'ORBIT' && a.pub) orbitShapes(a).forEach(l => add(L.polyline(l, { color: c, weight: 2, opacity: .8 })));
-      if (a.type === 'CAP' && a.cap) { const h = capLoop(a); add(L.polygon(h.ring, { color: c, weight: 1.5, dashArray: '6 4', fillOpacity: .03 })).bindTooltip(`${a.name} · ${a.capType || 'CAP'} · ${a.alt}`); h.arrows.forEach(x => add(L.polyline(arrowPts(x, 2), { color: c, weight: 2 }))); }
+      if (a.type === 'CAP' && a.cap) { const sel = MAPWIN === 'cap' && a.ckey === CAPSEL, h = capLoop(a); add(L.polygon(h.ring, { color: sel ? '#0d2c99' : c, weight: sel ? 2.5 : 1.5, dashArray: '6 4', fillOpacity: sel ? .08 : .03 })).bindTooltip(`${a.name} · ${a.capType || 'CAP'} · ${a.alt}`); h.arrows.forEach(x => add(L.polyline(arrowPts(x, 2), { color: c, weight: 2 })));
+        if (MAPWIN === 'cap' && a.ckey) try { // anchor: drag to move; ◆ handle at the far end: drag to rotate around the anchor (inbound track, 5° steps)
+          const k = a.ckey, an = add(L.marker(a.pts[0], { draggable: true, icon: icon(sel ? '#0d2c99' : '#0284C7', '⊕', a.name, 'circle', 16) }));
+          an.on('dragend', e => { const ll = e.target.getLatLng(); capSet(k, { pos: [+ll.lat.toFixed(5), +ll.lng.toFixed(5)] }); }); an.on('click', () => { CAPSEL = k; renderMapTools(); drawMap(); });
+          const hp = dest(a.pts[0], a.cap.inbound + 180, a.cap.leg * 1.852), hd = add(L.marker(hp, { draggable: true, icon: icon('#f59e0b', '◆', '', 'diamond', 14) }));
+          const ib = ll => Math.round(magOf(bearing([ll.lat, ll.lng], a.pts[0])) / 5) * 5 || 360;
+          hd.bindTooltip(`Ruota: ingresso ${String(magOf(a.cap.inbound)).padStart(3, '0')}°M`, { permanent: false });
+          hd.on('drag', e => { try { hd.setTooltipContent(`Ingresso ${String(ib(e.target.getLatLng())).padStart(3, '0')}°M`); hd.openTooltip(); } catch (er) { } });
+          hd.on('dragend', e => capSet(k, { inb: trueOf(ib(e.target.getLatLng())) }));
+        } catch (er) { } }
       if (a.type === 'FLOT') { }
       else if (a.type === 'ROUTE') { add(L.polyline(a.pts, { color: a.kind === 'LOW' ? '#16a34a' : '#7c3aed', weight: 3, opacity: .85, dashArray: a.kind === 'LOW' ? '8 5' : null })).bindTooltip(a.name); a.pts.forEach((q, i) => add(L.circleMarker(q, { radius: 5, color: '#111', weight: 1, fillColor: '#fff', fillOpacity: 1 })).bindTooltip((a.names || [])[i] || '')); }
       else if (a.type === 'TRACK') { const h = holdLoop(a); add(h.line ? L.polyline(h.line, { color: c, weight: 4, opacity: .85 }) : L.polygon(h.ring, { color: c, weight: 3, opacity: .85, fillOpacity: .05 })).bindTooltip(`${a.name} · ${a.alt || ''} · ${h.line ? 'en route along the corridor' : 'left turns'}`); h.arrows.forEach(x => add(L.polyline(arrowPts(x), { color: c, weight: 3 }))); h.marks.forEach(([q, l]) => add(L.circleMarker(q, { radius: 3, color: c, weight: 2 })).bindTooltip(l)); }
@@ -3430,9 +3499,10 @@ function fitMission() {
 let MAPWIN = null, MAPWIN_TAB = null;
 const MTICON = { style: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/><path d="m2 17.5 10 5 10-5"/></svg>',
   nav: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m15.5 8.5-2.2 4.8-4.8 2.2 2.2-4.8 4.8-2.2Z"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2"/></svg>',
+  cap: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="8" rx="4" stroke-dasharray="3 2"/><path d="M15 6l2 2-2 2"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg>',
   thr: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v5M9.5 11.5h5"/></svg>',
   x: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>' };
-const MTNAME = { style: 'Stile', nav: 'Navigazione', thr: 'Minacce', bord: 'Confine' };
+const MTNAME = { style: 'Stile', nav: 'Navigazione', thr: 'Minacce', bord: 'Confine', cap: 'CAP' };
 MTICON.bord = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 18c4-1 5-7 9-7s5 5 9 3" stroke="#7f1d1d" stroke-dasharray="4 3"/><circle cx="6" cy="7" r="2.4" fill="#2563eb" stroke="none"/><circle cx="18" cy="20" r="2.4" fill="#dc2626" stroke="none"/></svg>';
 // what can be added with a click on the map in this phase (the old "Clic sulla mappa" select)
 function addModes() { const g = [];
@@ -3440,11 +3510,12 @@ function addModes() { const g = [];
   else if (S && S.t) { g.push(['Minacce RED', Object.entries(TT).map(([k, v]) => [`threat:${k}`, v.label, '#dc2626'])]); g.push(['Obiettivi BLUE', Object.entries(OBJT).map(([k, v]) => [`obj:${k}`, v.label, '#2563eb'])]); }
   return g; }
 function mapWinHtml(w) {
-  const head = (sub) => `<div class="mtwhead">${MTICON[w]}<div style="flex:1"><b>${w === 'style' ? 'Stile della mappa' : w === 'nav' ? 'Navigazione' : 'Aggiungi sulla mappa'}</b><div class="muted" style="font-size:11px">${sub}</div></div><button class="mtclose" data-mapwin="${w}" aria-label="Chiudi">${MTICON.x}</button></div>`;
+  const head = (sub) => `<div class="mtwhead">${MTICON[w]}<div style="flex:1"><b>${w === 'style' ? 'Stile della mappa' : w === 'nav' ? 'Navigazione' : w === 'cap' ? 'CAP' : 'Aggiungi sulla mappa'}</b><div class="muted" style="font-size:11px">${sub}</div></div><button class="mtclose" data-mapwin="${w}" aria-label="Chiudi">${MTICON.x}</button></div>`;
   if (w === 'style') return head('Vale anche per le mappe di PDF e slide') + `<div class="mtwbody">${MSTYLES.map(([k, l]) => { const dis = k !== 'clean' && k !== 'dark' && !DEM.on, on = mapStyle() === k;
     const sw = { clean: 'linear-gradient(135deg,#eef2f6,#fff)', relief: 'linear-gradient(135deg,#d9d4c7,#f3efe6)', tint: 'linear-gradient(135deg,#a7c08f,#e9d9a6)', dark: 'linear-gradient(135deg,#1e293b,#334155)' }[k];
     const d = { clean: 'Solo coste e confini: ideale ad alta quota', relief: 'Ombreggiatura del terreno', tint: 'Rilievo colorato per altitudine', dark: 'Sfondo scuro per il briefing' }[k];
     return `<label class="mtopt${on ? ' on' : ''}${dis ? ' dis' : ''}"><input type="radio" name="mstyle" data-mstyle="${k}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''} style="width:auto"><span class="mtsw" style="background:${sw}"></span><span><b>${esc(l.replace(/^Sfondo: /, '').replace(/^./, c => c.toUpperCase()))}</b><br><span class="muted" style="font-size:11.5px">${dis ? 'Dati del terreno in caricamento…' : d}</span></span></label>`; }).join('')}</div>`;
+  if (w === 'cap') return head('Posizione, orientamento e dati delle CAP') + `<div class="mtwbody">${capWinHtml()}</div>`;
   if (w === 'nav') return head(TAB === 'fpl' ? 'Si apre da sola nei piani di volo' : 'VOR, NDB, fix, VRP, punti militari, aerovie') + `<div class="mtwbody">${navPanelHtml()}</div>`;
   const g = addModes(), drawing = ADDMODE === 'th:draw' || ADDMODE === 'cus:draw', act = g.flatMap(x => x[1]).find(x => x[0] === ADDMODE);
   return head(TAB === 'scenario' ? 'Fase 1 · si apre da sola' : 'Scegli il tipo, poi clicca sulla mappa') + `<div class="mtwbody">
@@ -3459,7 +3530,8 @@ function renderMapTools() {
   const btn = k => `<div class="mtcol"><button class="mtbtn${MAPWIN === k ? ' on' : ''}" data-mapwin="${k}" aria-label="${MTNAME[k]}" aria-pressed="${MAPWIN === k}" title="${MTNAME[k]}">${MTICON[k]}</button><span class="mtlab${MAPWIN === k ? ' on' : ''}">${MTNAME[k]}</span></div>`;
   const drawing = ADDMODE === 'th:draw' || ADDMODE === 'cus:draw' || (ADDMODE && MAPWIN !== 'thr');
   const bbtn = S && !isFree() && MODE === 'staff' && borderGeom() ? `<div class="mtcol"><button class="mtbtn${BEDIT ? ' on' : ''}" data-bordtool="1" aria-label="Confine BLUE / RED" aria-pressed="${BEDIT}" title="Modifica il confine BLUE / RED">${MTICON.bord}</button><span class="mtlab${BEDIT ? ' on' : ''}">${MTNAME.bord}</span></div>` : '';
-  el.innerHTML = `<div class="mtrail">${btn('style')}${btn('nav')}${btn('thr')}${bbtn}</div>${MAPWIN ? `<div class="mtwin" id="mapwin-${MAPWIN}">${mapWinHtml(MAPWIN)}</div>` : ''}${drawing && MAPWIN !== 'thr' ? `<div class="mtpill"${MAPWIN ? ' style="top:auto;bottom:auto;position:static;width:auto;margin:0"' : ''}>${ADDMODE === 'th:draw' ? '✏️ Disegno del teatro in corso' : ADDMODE === 'cus:draw' ? '✏️ Disegno area custom in corso' : `Clic sulla mappa: <b>${esc((addModes().flatMap(x => x[1]).find(x => x[0] === ADDMODE) || [0, ADDMODE])[1])}</b> · <a href="#" data-addmode="">Annulla</a>`}</div>` : ''}`;
+  if (MAPWIN === 'cap' && !capCan()) MAPWIN = null;
+  el.innerHTML = `<div class="mtrail">${btn('style')}${btn('nav')}${btn('thr')}${bbtn}${capCan() ? btn('cap') : ''}</div>${MAPWIN ? `<div class="mtwin" id="mapwin-${MAPWIN}">${mapWinHtml(MAPWIN)}</div>` : ''}${drawing && MAPWIN !== 'thr' ? `<div class="mtpill"${MAPWIN ? ' style="top:auto;bottom:auto;position:static;width:auto;margin:0"' : ''}>${ADDMODE === 'th:draw' ? '✏️ Disegno del teatro in corso' : ADDMODE === 'cus:draw' ? '✏️ Disegno area custom in corso' : `Clic sulla mappa: <b>${esc(ADDMODE === 'cap:add' ? 'nuova CAP' : ADDMODE === 'cap:move' ? 'nuova posizione della CAP' : (addModes().flatMap(x => x[1]).find(x => x[0] === ADDMODE) || [0, ADDMODE])[1])}</b> · <a href="#" data-addmode="">Annulla</a>`}</div>` : ''}`;
   const pill = el.querySelector('.mtpill'), body = el.querySelector('.mtwbody'); if (pill && body) body.prepend(pill);
   if (MAPWIN === 'nav') drawNav();
 }
@@ -3493,6 +3565,8 @@ function thDrawStart() { ADDMODE = 'th:draw'; S.thDraft = []; WOPEN = 'th'; rend
 function setTheatre(id) { if (ADDMODE === 'th:draw') { ADDMODE = ''; S.thDraft = []; } S.meta.theatre = id; S.border = null; BEDIT = false; S.resMode = undefined; S.reserved = (S.custom || []).map(c => c.id); S.cor = []; S.trkSel = []; defaultBases(); basesFromList(); S.basesSet = false; S.c2sel = null; if (baseAsp()) defaultAirspace(); S.meta.bullseye = nearestBull().name;
   if (GEN()) { S.zones = genZones(); S.background = genBackground(); S.t = null; } save(); renderAll(true); }
 function onMapClick(p) {
+  if (ADDMODE === 'cap:add') { ADDMODE = ''; capAdd(p); return; }
+  if (ADDMODE === 'cap:move') { ADDMODE = ''; if (CAPSEL) capSet(CAPSEL, { pos: p }); return; }
   if (isFree() && freeMapClick(p)) return;
   if (!ADDMODE && routeMapClick(p)) return;
   if (!ADDMODE) return;
@@ -4406,7 +4480,7 @@ function freeBuild0() { const F = FREE(), mis = freeMis(F.mis); if (!mis || !F.f
   if (flights.some(f => f.task === 'QRA')) qraSetup(flights);
   const el = generateElements(flights); if (!F.thr) el.threats = el.threats.filter(x => x.status === 'TARGET' && x.flight && flights.some(f => f.id === x.flight)); // simulated threats off: only the targets of the flights
   S.t = { flights, ...el, c2: buildC2(flights, assigned), ...buildTexts(flights, assigned, el) };
-  assignFreqs(true); loApply(S.t); applyCAS(S.t); applyPR(S.t); applySAR(S.t); applyAIB(S.t); applyGCI(S.t); aarApply(S.t); gcaApply(S.t); applyAuth(S.t); fitAirspace(S.t); casDeconfAll();
+  assignFreqs(true); loApply(S.t); applyCAS(S.t); applyPR(S.t); applySAR(S.t); applyAIB(S.t); capManApply(S.t); fitAirspace(S.t); applyGCI(S.t); aarApply(S.t); gcaApply(S.t); applyAuth(S.t); fitAirspace(S.t); casDeconfAll();
   if (F.mis === 'CALIB') calApply(S.t);
   if (F.routeOld && flights[0]) { const R0 = routeOf(flights[0]); R0.pts = F.routeOld.pts || []; R0.legs = F.routeOld.legs || []; delete F.routeOld; routeOf(flights[0]); } // v1.30 navigation route → flight plan of the first flight
   routeSync(); freeC2Sync(); F.built = Date.now(); save(); demSoon(); return true; }
@@ -4952,7 +5026,9 @@ async function kneeboardPdf() { const { PDFDocument, rgb, StandardFonts } = PDFL
       head('Results summary'); table([{ h: 'Check', w: .5 }, { h: 'PASS / FAIL', w: .2 }, { h: 'Page', w: .3 }], cal.checks.map((c, i) => [c.short, '', `Check ${i + 1}`]), { s: 10 });
       calKneePages({ pdf, page, head, txt, table, room, rgb, R, B, M, PW, PH, ML, CW, BLUE, GREY, f, pg: () => pg, y: () => y, addY: d => { y += d; } }); }
     else {
-      const fr = RES(); if (fr.length || F.mis === 'ID' || f.rec || ser.length) page('Part 2 - Mission');
+      const cps = S.t.airspace.filter(a => a.type === 'CAP' && a.flight === f.id && a.cap);
+      const fr = RES(); if (fr.length || F.mis === 'ID' || f.rec || ser.length || cps.length) page('Part 2 - Mission');
+      if (cps.length) { head(cps.length > 1 ? 'CAPs' : 'CAP'); cps.forEach(a => txt(`${a.name}: ${a.capType || 'CAP'}, anchor ${fmtLL(a.pts[0])}, inbound ${String(magOf(a.cap.inbound)).padStart(3, '0')}° M, leg ${a.cap.leg} NM, ${a.cap.turn === 'RIGHT' ? 'right' : 'left'} turns, ${a.alt}.`, { s: 10 })); }
       if (fr.length) { head(fr.length > 1 ? 'Areas' : 'Area'); table([{ h: 'Area', w: .38 }, { h: 'Levels', w: .3 }, { h: 'ATS unit', w: .32 }], fr.map(z => [z.name, `${z.lower} - ${z.upper}`, zoneAtsTxt(z)])); }
       if (F.mis === 'ID') { head('IVAO Rules & Regulations'); txt(RR_EN, { s: 10 }); }
       if (f.rec) { head('Recovery'); txt(f.rec); }
@@ -5880,7 +5956,7 @@ async function buildMasterplanPdf(tocPages, assets, mapPng, jsel) {
     h6('Authentication table'); table([{ h: 'Line', w: .1 }, { h: 'Letters', w: .9 }], t.auth.table.lines.map((l, k) => [{ t: String(k + 1), bold: true }, l.split('').join(' ')]), { size: 8 });
       h6(`RAMROD ${t.auth.ramrod}`); table([{ h: 'Digit', w: .1 }, ...Array.from({ length: 10 }, (_, k) => ({ h: String(k), w: .09 }))], [[{ t: 'Letter', bold: true }, ...t.auth.ramrod.split('')]], { size: 8 });
       para(`Examples: ${t.auth.examples.map(([n, c]) => `${n} = ${c}`).join(' · ')}. Abort codes and other numbers are passed with the RAMROD letters.`, { size: 8 }); } else { h1('Authentication'); para('Authentication NOT REQUIRED for this event.'); }
-    if (t.caps && t.caps.length) { h1('CAPs'); table([{ h: 'CAP', w: .16 }, { h: 'Flight', w: .12 }, { h: 'Type', w: .14 }, { h: 'Anchor', w: .24 }, { h: 'Inbound / leg / turn', w: .2 }, { h: 'Levels', w: .14 }], t.caps.map(c => [c.name, c.cs, c.type, c.anchor, `${String(c.inbound).padStart(3, '0')} / ${c.leg} NM / ${c.turn}`, c.alt]), { size: 7.5 }); }
+    if (t.caps && t.caps.length) { h1('CAPs'); table([{ h: 'CAP', w: .16 }, { h: 'Flight', w: .12 }, { h: 'Type', w: .14 }, { h: 'Anchor', w: .24 }, { h: 'Inbound / leg / turn', w: .2 }, { h: 'Levels', w: .14 }], t.caps.map(c => [c.name, c.cs, c.type, c.anchor, `${String(c.inbound).padStart(3, '0')}°M / ${c.leg} NM / ${c.turn}`, c.alt]), { size: 7.5 }); }
     h1('Control checklists');
     h5('Air interception'); bullets(G.checklists.intercept.map((x, k) => `${k + 1}. ${x}`)); h5('CAP control'); bullets(G.checklists.cap.map((x, k) => `${k + 1}. ${x}`)); h5('AAR control'); bullets(G.checklists.aar.map((x, k) => `${k + 1}. ${x}`));
     if (G.ph.length) { h1('Phraseology with the event callsigns'); for (const [title, rows] of G.ph) { h6(title); dlg(rows); } }
@@ -6636,7 +6712,7 @@ radInit().then(() => { if (S && S.t && MODE === 'staff' && (TAB === 'fpl' || isF
 navInit().then(() => { NAVG = null; AWYIDX = null; if (MAP && S && S.navOn) drawNav(); if ((TAB === 'fpl' || isFree()) && MODE === 'staff' && S) { renderPanel(); drawMap(); } });
 demInit().then(() => { demRefresh(); if (MAP) { applyMapStyle(); renderMapTools(); } }); loadLand(); loadAip().then(() => { if (MODE !== 'staff' || !S) return; if (AIPDATA && (!S.asp || ['demo', 'none'].includes(S.asp.source)) && !GEN()) defaultAirspace(); renderAll(); });
 levelInit(); renderEvBadge();
-window.APP = { AC, LIBF, freeSearch, fplParse, f15Route, fplPasteApply, fplPasteUndo, routeUnits, freeC2Sync, fplBuild, navPopup, tacVhf, fileBase, opTitle, get NAVL() { return NAVL; }, newMissionNow, freeName, calChk, ap, basesSet, borderSide, get ZF() { return ZF; }, get BEDIT() { return BEDIT; }, RB, calApply, calOk, CAL_FAC, csFromList, csFpl, get CSN() { return CSN; }, heliList, set HELI(v) { HELI = v; }, apSvg, apKind, radPts, radWarn, get RAD() { return RAD; }, routeMapClick, freeMapZones, routeDrop, routeSync, routeOf, routeInsertBest, routeInsertAt, routeDel, routeMove, routeSet, kneeboardPdf, navProc, snapPt, awyBetween, fplSelF, navIgat, navLayFor, routeEditOn, fplPanelHtml, legT, fplDocTxt, drawNav, routeLegs, fplFromRoute, freeZones, freeAreaToggle, freeSearch, freeAreaWarn, freeMapClick, LEGT, setLevel, levelInit, sha256hex, LEVEL_KEYS, get LEVEL() { return LEVEL; }, evStrip, evFile, evOpenFile, effLevel, evLevel, isHq, addPilot, buildPayload, freePrep, newScenario, genIntroTxt, FREE, freeBuild, freeCands, exportKneeboard, bookMail, kindChooserHtml, isInternal, isSog, KIND, loDefault, loTxt, loApply, loSet, loAG, STORES, wpnOf, LIB, ADEP, NOBASE, SCHOOL, baseOk, baseWarn, accOf, baseAcc, baseApp, baseTwr, baseGca, zoneAts, zoneAtsTxt, recChain, recTxt, gcaApply, gcaOn, proposeC2, c2Card, notamList, POS, get NAV() { return NAV; }, navSvgP, navTypeTxt, NAVL_DEF, aspCard, atAreas, navSearch, navCls, navSvg, navLay, fplResHtml, get MAPWIN() { return MAPWIN; }, fplBuild, fplSuggest, fplWork, fplAll, fplTextFile, fplStore, navInit, get NAV() { return NAV; }, navNear, navRes, pubRef, pubCor, icaoLL, awyPath, navGraph, casSnapPub, renderFpl, drawNav, get TAB() { return TAB; }, set TAB(v) { TAB = v; }, ROLE_GROUPS, baseOk, baseInfo, syncBases, basesFromList, assignBases, aarWin, aarApply, aarSetTrack, tl, casSchedule, casDocJ, casDocJtacs, casReattack, casTaskById, assignCAS, mapStyle, applyMapStyle, reliefImg, drawRelief, DEM, demInit, demLoad, demRefresh, demFill, elevM, elevFt, elevMaxLine, runProfile, runScore, casTerrainIPs, limNorm, limOk, cusOverlaps, cusFromParts, notamList, casView, casVis, holdInside, casFit, holdAxis, holdLeg, wpnChoices, offsetSuggest, offsetBand, casDone, egress: casEgress, egrOpts, khGroups, khLabel, khPt, holdAnchor, casWheelIPs, casNorm, exportJtacPack, casHoldCheck, casDeconf, casDeconfAll, casMovePt, casHold, casHoldShape, keyhole, bullPos, authOn, ramrod, ramEnc, applyAuth, bullNear, zonePickHtml, bullSelHtml, bullShown, setBull, pubTracks, supportRow, autoReserve, exportGciPack, exportAarPack, VARIANTS, varToggle, aarSys, aarFits, gciCs, lvOk, holdLoop, aarNear, trkToggle, thChosen, mkTheatre, theatre, setTheatre, fullReset, get ADDMODE() { return ADDMODE; }, wSteps, wOpen, set WOPEN(v) { WOPEN = v; }, get WREACH() { return WREACH; }, borderGeom, borderSide, borderIssues, borderAuto, get BEDIT() { return BEDIT; }, AIRPORTS, cusLocked, manualRes, zonesAt, mapZones, zonePickHtml, ZF, zfList, zfMatch, cusFinishDraw, cusFromParts, cusFromScenario, notamList, AIP: () => AIPDATA, cfgIssues, activeConfigs, fixConfigs, setEvents, PROF, EVT, parsePointsJson, parseSector, setPoints, POINTS: () => POINTS, geom, trkInArea, pickTrack, TRK, containmentIssues, RES, assignFreqs, issueRevision, parseAirspace, setAirspace, route, buildPayload, buildPublicHtml, renderPublic, get PUB() { return PUB; }, set PUB(v) { PUB = v; }, get MODE() { return MODE; }, loadDemo, exportMasterplan, buildMasterplanPdf, mpAssets, get LAND() { return LAND; }, set LAND(v) { LAND = v; }, get S() { return S; }, set S(v) { S = v; }, generateGeneric, tailor, parseLines, parseCSV, importCSV, guessField, resolveType, deckGeneric, deckBrief, renderAll };
+window.APP = { AC, capSet, capAdd, capDel, capReset, capManApply, capWinHtml, capCan, capWarn, magOf, trueOf, get CAPSEL() { return CAPSEL; }, LIBF, freeSearch, fplParse, f15Route, fplPasteApply, fplPasteUndo, routeUnits, freeC2Sync, fplBuild, navPopup, tacVhf, fileBase, opTitle, get NAVL() { return NAVL; }, newMissionNow, freeName, calChk, ap, basesSet, borderSide, get ZF() { return ZF; }, get BEDIT() { return BEDIT; }, RB, calApply, calOk, CAL_FAC, csFromList, csFpl, get CSN() { return CSN; }, heliList, set HELI(v) { HELI = v; }, apSvg, apKind, radPts, radWarn, get RAD() { return RAD; }, routeMapClick, freeMapZones, routeDrop, routeSync, routeOf, routeInsertBest, routeInsertAt, routeDel, routeMove, routeSet, kneeboardPdf, navProc, snapPt, awyBetween, fplSelF, navIgat, navLayFor, routeEditOn, fplPanelHtml, legT, fplDocTxt, drawNav, routeLegs, fplFromRoute, freeZones, freeAreaToggle, freeSearch, freeAreaWarn, freeMapClick, LEGT, setLevel, levelInit, sha256hex, LEVEL_KEYS, get LEVEL() { return LEVEL; }, evStrip, evFile, evOpenFile, effLevel, evLevel, isHq, addPilot, buildPayload, freePrep, newScenario, genIntroTxt, FREE, freeBuild, freeCands, exportKneeboard, bookMail, kindChooserHtml, isInternal, isSog, KIND, loDefault, loTxt, loApply, loSet, loAG, STORES, wpnOf, LIB, ADEP, NOBASE, SCHOOL, baseOk, baseWarn, accOf, baseAcc, baseApp, baseTwr, baseGca, zoneAts, zoneAtsTxt, recChain, recTxt, gcaApply, gcaOn, proposeC2, c2Card, notamList, POS, get NAV() { return NAV; }, navSvgP, navTypeTxt, NAVL_DEF, aspCard, atAreas, navSearch, navCls, navSvg, navLay, fplResHtml, get MAPWIN() { return MAPWIN; }, fplBuild, fplSuggest, fplWork, fplAll, fplTextFile, fplStore, navInit, get NAV() { return NAV; }, navNear, navRes, pubRef, pubCor, icaoLL, awyPath, navGraph, casSnapPub, renderFpl, drawNav, get TAB() { return TAB; }, set TAB(v) { TAB = v; }, ROLE_GROUPS, baseOk, baseInfo, syncBases, basesFromList, assignBases, aarWin, aarApply, aarSetTrack, tl, casSchedule, casDocJ, casDocJtacs, casReattack, casTaskById, assignCAS, mapStyle, applyMapStyle, reliefImg, drawRelief, DEM, demInit, demLoad, demRefresh, demFill, elevM, elevFt, elevMaxLine, runProfile, runScore, casTerrainIPs, limNorm, limOk, cusOverlaps, cusFromParts, notamList, casView, casVis, holdInside, casFit, holdAxis, holdLeg, wpnChoices, offsetSuggest, offsetBand, casDone, egress: casEgress, egrOpts, khGroups, khLabel, khPt, holdAnchor, casWheelIPs, casNorm, exportJtacPack, casHoldCheck, casDeconf, casDeconfAll, casMovePt, casHold, casHoldShape, keyhole, bullPos, authOn, ramrod, ramEnc, applyAuth, bullNear, zonePickHtml, bullSelHtml, bullShown, setBull, pubTracks, supportRow, autoReserve, exportGciPack, exportAarPack, VARIANTS, varToggle, aarSys, aarFits, gciCs, lvOk, holdLoop, aarNear, trkToggle, thChosen, mkTheatre, theatre, setTheatre, fullReset, get ADDMODE() { return ADDMODE; }, wSteps, wOpen, set WOPEN(v) { WOPEN = v; }, get WREACH() { return WREACH; }, borderGeom, borderSide, borderIssues, borderAuto, get BEDIT() { return BEDIT; }, AIRPORTS, cusLocked, manualRes, zonesAt, mapZones, zonePickHtml, ZF, zfList, zfMatch, cusFinishDraw, cusFromParts, cusFromScenario, notamList, AIP: () => AIPDATA, cfgIssues, activeConfigs, fixConfigs, setEvents, PROF, EVT, parsePointsJson, parseSector, setPoints, POINTS: () => POINTS, geom, trkInArea, pickTrack, TRK, containmentIssues, RES, assignFreqs, issueRevision, parseAirspace, setAirspace, route, buildPayload, buildPublicHtml, renderPublic, get PUB() { return PUB; }, set PUB(v) { PUB = v; }, get MODE() { return MODE; }, loadDemo, exportMasterplan, buildMasterplanPdf, mpAssets, get LAND() { return LAND; }, set LAND(v) { LAND = v; }, get S() { return S; }, set S(v) { S = v; }, generateGeneric, tailor, parseLines, parseCSV, importCSV, guessField, resolveType, deckGeneric, deckBrief, renderAll };
 </script>
 </body>
 </html>

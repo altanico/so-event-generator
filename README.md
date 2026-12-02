@@ -93,6 +93,11 @@ The generator never proposes a route: every flight plan starts as departure → 
 - Events: "Basi degli assetti" = only the departure / arrival bases of the participants (several, all equal, no meaning in the story); the base of each flight is automatic or chosen in the flights table. The RED airfields of the story are computed from the border.
 - Simple mission "Calibration" (Navigation & Training): FLIGHTCHECK P-180 from LIRE; one or more checks (VOR / TACAN / NDB, ILS, PAPI, PAR) at one of the 19 military aerodromes, filtered by what each aerodrome has.
 
+## CAP set by hand (v1.38)
+
+- Map tool "CAP" (in every mission that has a CAP or fighters that can fly one): drag the anchor to move a CAP, drag the ◆ handle to turn it (inbound track in 5° magnetic steps), or edit type, levels, inbound track ("verso la minaccia" = automatic), leg, turn and flight in its card; "Aggiungi CAP" + click on the map adds one, "Elimina" removes it, "Ripristina" goes back to the generated CAP.
+- Manual CAPs are kept when the scenario is rebuilt and are never snapped by the generator; outside the reserved areas or the level band they get a warning. Map, masterplan, SPINS, GCI pack and kneeboard follow.
+
 ## Area search, change of mission type, SEAD / Strike variants (v1.37)
 
 - Simple missions, step 3: the area search shows suggestions while typing; a click or ↑ / ↓ + Enter chooses the area directly.

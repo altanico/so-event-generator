@@ -108,7 +108,7 @@ const mt=await page.evaluate(async()=>{ const o={}; const btns=[...document.quer
   document.querySelector('[data-tab="tailor"]').click(); await new Promise(r=>setTimeout(r,150)); o.tailor=APP.MAPWIN;
   document.querySelector('[data-mapwin="thr"]').click(); await new Promise(r=>setTimeout(r,50)); o.thr=document.querySelectorAll('#maptools [data-addmode^="threat:"]').length+'/'+document.querySelectorAll('#maptools [data-addmode^="obj:"]').length;
   document.querySelector('[data-tab="fpl"]').click(); await new Promise(r=>setTimeout(r,150)); o.fpl=APP.MAPWIN; return o; });
-if(mt.btns!=='style,nav,thr'||mt.scen!=='thr'||!(mt.items>5)||!/^zone:/.test(mt.mode||'')||mt.style!=='style'||mt.nwin!==1||mt.closed!==null||mt.nwin2!==0||mt.tailor!==null||!/^\d+\/\d+$/.test(mt.thr)||mt.thr.startsWith('0')||mt.fpl!=='nav') fail.push('map tools '+JSON.stringify(mt));
+if(!/^style,nav,thr(,cap)?$/.test(mt.btns)||mt.scen!=='thr'||!(mt.items>5)||!/^zone:/.test(mt.mode||'')||mt.style!=='style'||mt.nwin!==1||mt.closed!==null||mt.nwin2!==0||mt.tailor!==null||!/^\d+\/\d+$/.test(mt.thr)||mt.thr.startsWith('0')||mt.fpl!=='nav') fail.push('map tools '+JSON.stringify(mt));
 // low-level navigation: tactical areas switched on (auto and manual)
 const at=await page.evaluate(()=>{ const S=APP.S; S.custom=[]; APP.setTheatre('CT'); S.resMode='auto'; APP.setEvents(['NAVL']); APP.generateGeneric(); const auto=APP.RES().map(z=>z.id).filter(id=>/^LI-AT/.test(id));
   S.resMode='manual'; S.reserved=S.reserved.filter(id=>!/^LI-AT/.test(id)); S.atSig=''; APP.aspCard(); const man=(S.reserved||[]).filter(id=>/^LI-AT/.test(id));
