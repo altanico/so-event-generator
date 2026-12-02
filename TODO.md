@@ -2,7 +2,7 @@
 
 ## Next build
 
-(nothing yet)
+- [ ] **Bug – CAP card, "Rotta d'ingresso": the up arrow of the field does nothing** (staff 2 Dec: only the down arrow (anticlockwise) or typing works): the field is `type="number" min="1" step="5"`, so the browser steps on 1, 6, 11 … 76: from 75 the up arrow gives 76, which the app rounds back to 75. Use `min="0" max="360" step="5"` (0 shown and saved as 360), wrap 360 → 005 and 005 → 360 with the arrows, and keep the rounding to 5°. Test (step up / step down from 075 → 080 / 070; 360 ↑ → 005; 005 ↓ → 360).
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
