@@ -2,7 +2,11 @@
 
 ## Next build
 
-(nothing yet)
+- [ ] **CAP tool from phase 1 of the events** (staff 2 Dec, screenshot: Air Defence & AEW, variant "CAP in volo", phase 1 – no "CAP" button): the button appears only when `S.t` already has a CAP, i.e. after phase 3 (Adattamento), because the generator creates the CAPs only when the flights exist. Show the tool **as soon as the event foresees a CAP** (AEW / ID with variant "CAP in volo", DCA / OCA / escort roles), also in phases 1–2:
+  - in phase 1–2 the planner places **CAP stations** (anchor, orientation, type, levels, leg, turn) – no flight yet; they are drawn on the map like the others;
+  - at Adattamento the fighters that fly a CAP are assigned to these stations first (one per flight, in order; "Volo" in the card to change it); only flights left without a station get a generated CAP; stations left without a flight stay as "unassigned" with a warning;
+  - the stations are kept when the scenario is regenerated, saved in the event file; same editing as v1.38 (move, ◆ rotate, card, add / delete).
+  - Test (phase 1 with AEW + CAP variant: button present, add a station; tailor → the CAP flight uses that station, no extra generated CAP; second flight → generated CAP).
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
