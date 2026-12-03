@@ -2,7 +2,7 @@
 
 ## Next build
 
-(nothing yet)
+- [ ] **Bug – roles not following the "Caccia" variant of Air Defence & AEW** (staff 3 Dec: variant only "CAP in volo", yet a QRA 1 flight plan): `EVT.AEW.tasks` = AEW, DCA, QRA, TARGET always, so "Cosa serve" ticks QRA (and DCA) whatever the variant, and the generic plans / documents ask for them. `reqTasks()` must follow the variant: AEW with only "CAP in volo" → no QRA role; only "QRA da base" → no DCA role; both → both. Keep a role when another chosen event needs it (e.g. Interception keeps QRA). Same for the adapted scenario (no QRA flight asked). Test (AEW + CAP only: no QRA in Cosa serve / generic plans / roles of the masterplan; AEW + QRA only: no DCA; AEW + ID: QRA kept).
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
