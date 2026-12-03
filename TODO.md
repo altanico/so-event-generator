@@ -2,6 +2,11 @@
 
 ## Next build
 
+- [ ] **PowerPoint: text overflowing the boxes** (staff 3 Dec, slide "Rules of engagement & SPINS": the SPINS list runs out of the card and off the slide): the text boxes rely on `fit: 'shrink'`, which PowerPoint applies only when the text is edited (and Google Slides / LibreOffice / the preview never), so long lists overflow. Fix for every slide with a list or a long text (ROE / SPINS, briefing, serials, flight plans, CAP, frequencies…):
+  - estimate the lines of the text for the box (characters per line from width and font size) and choose the font size (down to 10 pt); if it still does not fit, **continue on a second slide** ("SPINS (cont.)") instead of shrinking further;
+  - tables: split the rows over more slides (as the flight plans already do);
+  - also: the SPINS list repeats items ("Control: as briefed", authentication lines twice) – remove duplicates.
+  - Test (deck with long ROE / SPINS: no text box taller than its card, continuation slide present, no duplicate bullets).
 - [ ] **NOTAM grouping only for adjacent areas** (staff 3 Dec: "non è che poi unisce aree distanti tra loro solo perché hanno le stesse quote?" – yes, v1.45 groups by limits / type / ATS unit only): group into one NOTAM only areas that **touch or overlap** (shared border, or edges within 1 NM), as connected groups (A–B–C chain = one NOTAM); far-apart areas with the same limits stay in separate NOTAMs. Test (R21A + R21B adjacent → 1; two areas with the same limits far apart → 2; chain of three adjacent → 1).
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
