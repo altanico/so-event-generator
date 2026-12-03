@@ -2,7 +2,7 @@
 
 ## Next build
 
-- [ ] **Bug – roles not following the "Caccia" variant of Air Defence & AEW** (staff 3 Dec: variant only "CAP in volo", yet a QRA 1 flight plan): `EVT.AEW.tasks` = AEW, DCA, QRA, TARGET always, so "Cosa serve" ticks QRA (and DCA) whatever the variant, and the generic plans / documents ask for them. `reqTasks()` must follow the variant: AEW with only "CAP in volo" → no QRA role; only "QRA da base" → no DCA role; both → both. Keep a role when another chosen event needs it (e.g. Interception keeps QRA). Same for the adapted scenario (no QRA flight asked). Test (AEW + CAP only: no QRA in Cosa serve / generic plans / roles of the masterplan; AEW + QRA only: no DCA; AEW + ID: QRA kept).
+(nothing yet)
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
@@ -45,6 +45,11 @@ Waiting for the data: the staff looks for the list of the Italian HEMS bases and
   - Route editor in the flight plan card: a list of the route points (symbol, name, type, coordinates, airway to the next point) with ▲ ▼ ✕ per row and a search box "Aggiungi punto" (type RIS… -> RISOM, VRP code / name, coordinates 4530N01230E); map and list stay in sync. On the map: click a navigation point -> popup "Aggiungi alla rotta" / "Sostituisci il punto n"; drag and insert on a leg stay; the route text (field 15) rebuilt from the list.
   - Symbols: ICAO Annex 4 standard (staff 21 Nov: no AIP GEN 2.3 legend needed).
   - Done as: map button "🧭 Navigazione ▾" opens the panel (master switch, 12 switches with their symbol: VOR / VOR-DME, VORTAC, TACAN / DME, NDB, en-route fixes, terminal fixes (off by default), FRA points, VRP, military points, military gates, lower airways, point names), counter of visible points / points appearing on zoom; choice saved in S.navL. ICAO Annex 4 SVG symbols (L.divIcon), names as labels from zoom 8 (navaids) / 9; tooltip with type, frequency, coordinates. With a flight plan open, click on a point -> popup "Aggiungi alla rotta di <cs>" (before the arrival point) or "Sostituisci il punto n". Route editor in the card: table of the points (symbol, name, type, coordinates, via) with ▲ ▼ ✕, search box "Aggiungi punto" (ident prefix, VRP / gate name, coordinates 4530N01230E / 453012N0123045E / 45.5 12.3; Enter adds the first result) and "Posizione". PDF / slide maps do not draw navigation points, so nothing to change there.
+
+## v1.44 build (3 Dec 2026) – done
+
+- [x] **Bug – roles not following the "Caccia" variant of Air Defence & AEW** (staff 3 Dec: variant only "CAP in volo", yet a QRA 1 flight plan): `EVT.AEW.tasks` = AEW, DCA, QRA, TARGET always, so "Cosa serve" ticks QRA (and DCA) whatever the variant, and the generic plans / documents ask for them. `reqTasks()` must follow the variant: AEW with only "CAP in volo" → no QRA role; only "QRA da base" → no DCA role; both → both. Keep a role when another chosen event needs it (e.g. Interception keeps QRA). Same for the adapted scenario (no QRA flight asked). Test (AEW + CAP only: no QRA in Cosa serve / generic plans / roles of the masterplan; AEW + QRA only: no DCA; AEW + ID: QRA kept).
+  - Done as (v1.44): `reqTasks()` drops QRA / DCA for Air Defence & AEW according to `VARIANTS.AEW.launch` unless another chosen event needs the role; `allowedTask()` and `capForeseen()` follow it. Also: the CAP station generated in phase 1 is placed inside the reserved areas (`snapRes`) and stays adjustable by the generator until the planner moves it (`moved`) – found by the full test run (containment checks). Test aewroles.js.
 
 ## v1.43 build (3 Dec 2026) – done
 

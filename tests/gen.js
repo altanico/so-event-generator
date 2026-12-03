@@ -5,7 +5,7 @@ const { chromium } = require(ENV.PW);
 await page.route('**/*',r=>{const u=r.request().url(); if(u.includes('leaflet.min.js'))return r.fulfill({path:ENV.LMOCK}); if(u.includes('pdf-lib.min.js'))return r.fulfill({path:ENV.PDFLIB}); if(u.includes('pptxgen'))return r.fulfill({path:ENV.PPTX}); if(u.startsWith(ENV.BASE))return r.continue(); return r.abort();});
 await page.goto(ENV.BASE+'/index.html#staff'); await page.waitForTimeout(1500); const fail=[];
 await page.waitForFunction(()=>!!APP.NAV,{timeout:15000}).catch(()=>fail.push('navdb not loaded'));
-const r=await page.evaluate(async()=>{ const o={f:[]}; APP.S=APP.newScenario(); APP.S.kind='official'; APP.setTheatre('NE'); APP.setEvents(['AEW']); APP.S.variants.AEW={launch:['CAP']}; APP.S.resMode='auto'; APP.generateGeneric(); APP.renderAll();
+const r=await page.evaluate(async()=>{ const o={f:[]}; APP.S=APP.newScenario(); APP.S.kind='official'; APP.setTheatre('NE'); APP.setEvents(['AEW']); APP.S.variants.AEW={launch:['CAP','QRA']}; APP.S.resMode='auto'; APP.generateGeneric(); APP.renderAll();
   const st=APP.capList()[0]; if(!st) { o.f.push('no CAP station'); return o; } APP.capFixApply(st.ckey,'GIPUK');
   // generic flight plans
   const gf=APP.genFlights(); if(!gf.some(f=>f.task==='DCA')||!gf.some(f=>f.task==='AEW')||gf.some(f=>f.task==='TARGET')) o.f.push('generic flights '+gf.map(f=>f.task));
