@@ -2897,25 +2897,31 @@ function notamList() {
   const cfg = notamCfg(), fir = cfg.fir || theatre().fir || 'LIRR', B = notamTime(+cfg.start), C = notamTime(+cfg.end), yr = B ? B.code.slice(0, 2) : String(new Date().getUTCFullYear() % 100);
   const ex = String(S.meta.op || 'MILITARY EXERCISE').toUpperCase(), areas = RES().filter(z => z.type !== 'P'), cors = (typeof CORSEL === 'function') ? CORSEL() : [], out = [];
   const used = new Map(((S.t && S.t.airspace) || []).filter(a => a.cor).map(a => [a.cor, a.alt]));
-  const one = (z, body) => { const ctr = centroid(z.poly), rad = Math.min(999, Math.ceil(Math.max(...z.poly.map(p => dist(ctr, p))) / 1.852) + 1);
-    let lo = z.custom ? limNorm(z.lower) : z.lower, up = z.custom ? limNorm(z.upper) : z.upper; if (z.blocks && z.blocks.length) { const b = (used.get(z.id) || '').match(/FL\d+/g); const bl = b ? z.blocks.find(x => x[0] === b[0]) || z.blocks[0] : z.blocks[0]; lo = bl[0]; up = bl[1]; }
+  // vertical limits of an area (blocks: the block used by the exercise)
+  const lims = z => { let lo = z.custom ? limNorm(z.lower) : z.lower, up = z.custom ? limNorm(z.upper) : z.upper; if (z.blocks && z.blocks.length) { const b = (used.get(z.id) || '').match(/FL\d+/g); const bl = b ? z.blocks.find(x => x[0] === b[0]) || z.blocks[0] : z.blocks[0]; lo = bl[0]; up = bl[1]; } return [lo, up]; };
+  // one NOTAM for one area or a group of areas with the same limits, type and ATS unit (staff 3 Dec): Q) centre / radius cover all of them
+  const one = (zs, body) => { zs = [].concat(zs); const z = zs[0], all = zs.flatMap(x => x.poly), ctr = centroid(all), rad = Math.min(999, Math.ceil(Math.max(...all.map(p => dist(ctr, p))) / 1.852) + 1);
+    const [lo, up] = lims(z);
     const q = z.custom ? 'QRTCA' : QCODE[z.type] || 'QRTCA', n = `${cfg.series}${String(+cfg.num + out.length).padStart(4, '0')}/${yr}`;
     const ats = zoneAts(z); if (ats && ats.unit) body += ` ATS UNIT: ${ats.unit.toUpperCase()}.`;
-    out.push({ id: z.id, name: z.name, ats: ats ? zoneAtsTxt(z) : '', text: [`(${n} NOTAMN`, `Q) ${fir}/${q}/IV/BO/W/${qLev(lo)}/${qLev(up, true)}/${nLL(ctr).replace(/(\d{4})\d{2}([NS])(\d{5})\d{2}([EW])/, '$1$2$3$4')}${String(rad).padStart(3, '0')}`,
+    out.push({ id: zs.map(x => x.id).join('+'), ids: zs.map(x => x.id), name: zs.map(x => x.name).join(' + '), ats: ats ? zoneAtsTxt(z) : '', text: [`(${n} NOTAMN`, `Q) ${fir}/${q}/IV/BO/W/${qLev(lo)}/${qLev(up, true)}/${nLL(ctr).replace(/(\d{4})\d{2}([NS])(\d{5})\d{2}([EW])/, '$1$2$3$4')}${String(rad).padStart(3, '0')}`,
       `A) ${fir} B) ${B ? B.code : 'YYMMDDHHMM'} C) ${C ? C.code : 'YYMMDDHHMM'}`, `E) ${body}`, `F) ${nLim(lo)} G) ${nLim(up)})`].join('\n') }); };
-  for (const z of areas) {
-    const avoid = z.type === 'D' ? 'NON-PARTICIPATING ACFT ARE REQUESTED TO AVOID THE AREA.' : 'NON-PARTICIPATING ACFT SHALL AVOID THE AREA.';
+  const avoidOf = z => z.type === 'D' ? 'NON-PARTICIPATING ACFT ARE REQUESTED TO AVOID THE AREA' : 'NON-PARTICIPATING ACFT SHALL AVOID THE AREA';
+  // the parts of a chosen merged area get no NOTAM of their own: only the merged area
+  const inMerged = new Set(areas.filter(z => z.custom && z.parts && z.parts.length).flatMap(z => z.parts)), groups = new Map();
+  for (const z of areas) { if (inMerged.has(z.id)) continue; const avoid = avoidOf(z) + '.';
     if (z.custom && z.parts && z.parts.length) { const ps = LIB().filter(q => z.parts.includes(q.id));
       one(z, `MIL EXER ${ex} WILL TAKE PLACE WI ${z.name.toUpperCase()} FORMED BY ${ps.map(nName).join(', ')} (AS PUBLISHED IN AIP ITALIA ${[...new Set(ps.map(q => q.section || 'ENR 5'))].join(' / ')}) WITH THE VERTICAL LIMITS BELOW. ${avoid}`); continue; }
     if (z.custom) { one(z, `MIL EXER ${ex} WILL TAKE PLACE. TEMPO ${z.type === 'D' ? 'DANGER' : z.type === 'R' ? 'RESTRICTED' : z.type === 'TRA' ? 'RESERVED' : 'SEGREGATED'} AREA ${z.name.toUpperCase()} ACT WI AREA BOUNDED BY: ${z.poly.concat([z.poly[0]]).map(nLL).join(' - ')}. ${avoid}`); continue; }
-    const ref = z.section ? `AS PUBLISHED IN AIP ITALIA ${z.section}` : z.type === 'IND' ? 'AEW AREA AS PUBLISHED IN AIP ITALIA' : 'AS PUBLISHED IN AIP ITALIA';
-    one(z, `MIL EXER ${ex} WILL TAKE PLACE. ${nName(z)} (${ref}) ACT. ${avoid}`);
-  }
+    const a = zoneAts(z), k = [QCODE[z.type] || 'QRTCA', ...lims(z), a && a.unit || ''].join('|'); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(z); }
+  for (const zs of groups.values()) { const z = zs[0], secs = [...new Set(zs.map(x => x.section).filter(Boolean))];
+    const ref = secs.length ? `AS PUBLISHED IN AIP ITALIA ${secs.join(' / ')}` : z.type === 'IND' ? 'AEW AREA AS PUBLISHED IN AIP ITALIA' : 'AS PUBLISHED IN AIP ITALIA';
+    one(zs, `MIL EXER ${ex} WILL TAKE PLACE. ${zs.map(nName).join(', ')} (${ref}) ACT. ${avoidOf(z).replace(/THE AREA$/, zs.length > 1 ? 'THE AREAS' : 'THE AREA')}.`); }
   for (const z of cors) one(z, `MIL EXER ${ex}: ${z.name.toUpperCase()} ACT FOR TRANSIT OF EXER ACFT, ${2 * z.half} NM WIDE ALONG ${z.axis.map((p, k) => z.wpt && z.wpt[k] ? z.wpt[k] : nLL(p)).join(' - ')} (AS PUBLISHED IN AIP ITALIA ${z.section || 'ENR 5.2.2.4'}). NON-PARTICIPATING ACFT SHALL AVOID THE CORRIDOR.`);
   return out;
 }
 function notamHtml() { const cfg = notamCfg(), L = notamList(), B = notamTime(+cfg.start);
-  return `<div class="card"><b>NOTAM dell'esercitazione</b><p class="muted" style="margin:4px 0">Un NOTAM per ogni area riservata, area custom e corridoio in uso, in formato ICAO (in inglese). Le aree custom non pubblicate sono descritte con i vertici lat/long.</p>
+  return `<div class="card"><b>NOTAM dell'esercitazione</b><p class="muted" style="margin:4px 0">Un NOTAM per area riservata (le aree con stesse quote, stesso tipo e stesso ente ATS in un solo NOTAM; un'area unita ha un solo NOTAM), area custom e corridoio in uso, in formato ICAO (in inglese). Le aree custom non pubblicate sono descritte con i vertici lat/long.</p>
   <div class="row" style="flex-wrap:wrap"><div style="max-width:80px"><label>Serie</label><input data-ncfg="series" value="${esc(cfg.series)}"></div><div style="max-width:100px"><label>Primo numero</label><input data-ncfg="num" type="number" value="${esc(String(cfg.num))}"></div>
   <div style="max-width:120px"><label>Inizio (min da H)</label><input data-ncfg="start" type="number" value="${esc(String(cfg.start))}"></div><div style="max-width:120px"><label>Fine (min da H)</label><input data-ncfg="end" type="number" value="${esc(String(cfg.end))}"></div>
   <div style="max-width:100px"><label>FIR</label><input data-ncfg="fir" placeholder="${esc(theatre().fir || 'LIRR')}" value="${esc(cfg.fir)}"></div></div>

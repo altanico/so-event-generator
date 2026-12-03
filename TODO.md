@@ -2,11 +2,7 @@
 
 ## Next build
 
-- [ ] **NOTAM: one NOTAM for areas with the same limits; merged area = one NOTAM** (staff 3 Dec, screenshot: R21A and R21B, both FL125–FL240, give two NOTAMs; with the merge function three):
-  - `notamList()` writes one NOTAM per reserved area. Group the published areas that have the **same vertical limits, same NOTAM type (Q code) and same ATS unit** into **one NOTAM**: E) "… LI R21A SARA, LI R21B SARA (AS PUBLISHED IN AIP ITALIA ENR 5.1.2) ACT …", Q) centre / radius covering all of them, F) / G) the common limits. Areas with different limits or ATS unit stay separate.
-  - **Merged area** (custom area with `parts`): today the merged area gets its NOTAM *and* each part keeps its own → 3. The parts of a chosen merged area must not get a NOTAM of their own: only the merged one.
-  - numbering stays consecutive (W1001, W1002…); NOTAM shown in the masterplan, public page and the NOTAM card.
-  - Test (R21A + R21B same limits → 1 NOTAM naming both; one with different limits → 2; merged area of the two → 1).
+(nothing yet)
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
@@ -49,6 +45,15 @@ Waiting for the data: the staff looks for the list of the Italian HEMS bases and
   - Route editor in the flight plan card: a list of the route points (symbol, name, type, coordinates, airway to the next point) with ▲ ▼ ✕ per row and a search box "Aggiungi punto" (type RIS… -> RISOM, VRP code / name, coordinates 4530N01230E); map and list stay in sync. On the map: click a navigation point -> popup "Aggiungi alla rotta" / "Sostituisci il punto n"; drag and insert on a leg stay; the route text (field 15) rebuilt from the list.
   - Symbols: ICAO Annex 4 standard (staff 21 Nov: no AIP GEN 2.3 legend needed).
   - Done as: map button "🧭 Navigazione ▾" opens the panel (master switch, 12 switches with their symbol: VOR / VOR-DME, VORTAC, TACAN / DME, NDB, en-route fixes, terminal fixes (off by default), FRA points, VRP, military points, military gates, lower airways, point names), counter of visible points / points appearing on zoom; choice saved in S.navL. ICAO Annex 4 SVG symbols (L.divIcon), names as labels from zoom 8 (navaids) / 9; tooltip with type, frequency, coordinates. With a flight plan open, click on a point -> popup "Aggiungi alla rotta di <cs>" (before the arrival point) or "Sostituisci il punto n". Route editor in the card: table of the points (symbol, name, type, coordinates, via) with ▲ ▼ ✕, search box "Aggiungi punto" (ident prefix, VRP / gate name, coordinates 4530N01230E / 453012N0123045E / 45.5 12.3; Enter adds the first result) and "Posizione". PDF / slide maps do not draw navigation points, so nothing to change there.
+
+## v1.45 build (3 Dec 2026) – done
+
+- [x] **NOTAM: one NOTAM for areas with the same limits; merged area = one NOTAM** (staff 3 Dec, screenshot: R21A and R21B, both FL125–FL240, give two NOTAMs; with the merge function three):
+  - `notamList()` writes one NOTAM per reserved area. Group the published areas that have the **same vertical limits, same NOTAM type (Q code) and same ATS unit** into **one NOTAM**: E) "… LI R21A SARA, LI R21B SARA (AS PUBLISHED IN AIP ITALIA ENR 5.1.2) ACT …", Q) centre / radius covering all of them, F) / G) the common limits. Areas with different limits or ATS unit stay separate.
+  - **Merged area** (custom area with `parts`): today the merged area gets its NOTAM *and* each part keeps its own → 3. The parts of a chosen merged area must not get a NOTAM of their own: only the merged one.
+  - numbering stays consecutive (W1001, W1002…); NOTAM shown in the masterplan, public page and the NOTAM card.
+  - Test (R21A + R21B same limits → 1 NOTAM naming both; one with different limits → 2; merged area of the two → 1).
+  - Done as (v1.45): `notamList()` groups published areas by Q code + limits (`lims()`, blocks included) + ATS unit → one NOTAM ("…, … ACT. … AVOID THE AREAS."), Q) centre / radius over all the polygons; the parts of a chosen merged area are skipped; NOTAM card text updated. Test notam.js. (build25.js failed once in the full run with a random SAM placement and passed 3 / 3 alone, with and without this build – pre-existing random case.)
 
 ## v1.44 build (3 Dec 2026) – done
 
