@@ -2,7 +2,7 @@
 
 ## Next build
 
-(nothing yet)
+- [ ] **Bug – RED airport far away from the theatre** (staff 3 Dec, theatre Nord-Est: "Aeroporti RED nella storia (dal confine): LIBA Amendola"): `redHeld()` takes the military / joint aerodromes on the RED side of the border and keeps the **nearest one whatever its distance** (`i === 0 || d < 250`); in Nord-Est the RED side is the Adriatic and there is no military aerodrome near the front, so the nearest one inside the long RED polygon is LIBA in Puglia (~400 km). Fix: keep only RED aerodromes near the front (≤ 250 km from the front and inside the theatre area); when there is none, show "Nessun aeroporto militare RED vicino al fronte" and leave the RED bases empty (RED flights then come from the sea / outside the map as today without bases). Same rule for the map symbol (red only for real RED bases). Test (NE: no LIBA; a theatre with a RED aerodrome near the front: still listed).
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
