@@ -4249,10 +4249,11 @@ const fplMan = f => { const m = fplStore().man; if (m[f.id]) return m[f.id]; con
 function fplBuild(f) { const s = fplSuggest(f); routeOf(f, s); return fplFromRoute(f, s, fplMan(f) || {}, !!fplStore().icao); }
 // generic flight plans (staff 2 Dec): one plan per role of "Cosa serve" before the participants exist; the real flight of the role takes it over at Adattamento
 const GEN_SKIP = ['TARGET', 'STANDBY', 'ROLEPLAY'], GENF = {};
+document.addEventListener('change', e => { const t = e.target; if (!t.dataset || !t.dataset.genac) return; const v = String(t.value || '').trim(); S.genAc = S.genAc || {}; if (v) S.genAc[t.dataset.genac] = v; else delete S.genAc[t.dataset.genac]; save(); renderPanel(); drawMap(); });
 const hasFl = () => !!(S && S.t && S.t.flights && S.t.flights.length); // an adapted scenario without flights = no participants yet
 function genFlights() { if (!S || !S.kind || isFree() || hasFl() || !GEN() || MODE !== 'staff') return []; const base = (S.blueBases || [])[0] || '';
   return reqTasks().filter(t => ROLES[t] && !offT(t) && !GEN_SKIP.includes(t)).map(t => { const ac = (acFor([t]) || [])[0] || 'EF-2000 Typhoon';
-    return GENF[t] = Object.assign(GENF[t] || {}, { id: 'G-' + t, cs: `${t} 1`, cs0: `${t} 1`, generic: true, type: (GENF[t] && GENF[t].typeMan) || ac, size: 1, base, arr: base, task: t }); }); }
+    return GENF[t] = Object.assign(GENF[t] || {}, { id: 'G-' + t, cs: `${t} 1`, cs0: `${t} 1`, generic: true, type: (S.genAc && S.genAc[t]) || ac, size: 1, base, arr: base, task: t }); }); }
 function genT() { const fl = genFlights(); if (!fl.length) return null; const cf = fl.find(f => CAP_TASKS.includes(f.task));
   return { flights: fl, airspace: capStationsAir().map(a => ({ ...a, flight: cf ? cf.id : null })), threats: [], objectives: [], c2: [], generic: true }; }
 const FT = () => hasFl() ? S.t : genT();
@@ -4281,6 +4282,7 @@ function fplPanelHtml() { const all = fplAll(), f = fplSelF(); if (!f) return ''
   const warn = p.warn.filter(x => !/^Rotta da creare/.test(x));
   return `${tabs}${cta}
   <div class="card" style="margin-top:6px"><div class="row" style="align-items:baseline"><b style="flex:1">${esc(f.cs)} · ${esc(dep)} → ${esc(arr)}</b><span class="muted" style="font-size:11.5px">${f.size} × ${esc(f.type)} · ${tot} NM · ${hhmm(mins)} · ${esc(p.out.f8)}</span></div>
+    ${f.generic ? `<div class="row" style="gap:6px;align-items:center;margin-top:6px"><label style="margin:0;font-size:12.5px;white-space:nowrap">Velivolo</label><input list="genac-${esc(f.task)}" data-genac="${esc(f.task)}" value="${esc(f.type)}" style="flex:1" placeholder="Scegli dall'elenco o scrivi un tipo"><datalist id="genac-${esc(f.task)}">${[...new Set(acFor([f.task]).concat(AC.map(x => x.type)))].map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>` : ''}
     ${table}
     <div class="row" style="align-items:flex-end;gap:6px;margin-top:6px;flex-wrap:wrap"><div style="flex:1 1 200px"><input data-fplq="${f.id}" placeholder="Cerca un punto: nome, codice o coordinate (4530N01230E)" autocomplete="off"></div>
       <button class="b sm shrink ${FADD ? 'primary' : ''}" id="faddpt" title="Ogni clic sulla mappa aggiunge un punto in coda alla rotta">${FADD ? 'Clic sulla mappa… (fine)' : '+ Punti dalla mappa'}</button>${R.pts.length ? `<button class="b sm shrink" data-fplclear="${f.id}" title="Togli tutti i punti">Svuota</button>` : ''}</div>
