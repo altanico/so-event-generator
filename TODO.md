@@ -2,7 +2,7 @@
 
 ## Next build
 
-(nothing yet)
+- [ ] **Bug – generic flight plans hidden after "Adattamento" without participants** (staff 3 Dec, screenshot: tab 4 empty, only "Scarica tutti i piani"): opening tab 3 with no participants builds an adapted scenario with **0 flights** (`S.t.flights = []`); `FT()` / `genFlights()` then see `S.t` and show no plan (no generic banner, no flight panel). Treat an adapted scenario without flights like "no participants": `FT()` = `S.t` only when it has flights, otherwise the generic plans; same for the masterplan / slides switch (`MPDEF.fpl`, generic title). Also tab 4 must never be blank: with no flights and no roles, say what to do. Test (tailor with an empty roster → tab 4 shows the generic plans; add participants → the real flights).
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
