@@ -2,6 +2,7 @@
 
 ## Next build
 
+- [ ] **GCI pack: checklists only for what the event has** (staff 3 Dec: "AAR control" checklist printed although no air-to-air refuelling was planned): the GCI pack always prints the three checklists (Air interception, CAP control, AAR control). Print each only when needed: **Air interception** with QRA / interception tasks or ID targets; **CAP control** with at least one CAP; **AAR control** with a tanker flight or an AAR track / tasking in the scenario. Same rule for the slides / other packs that repeat them. Test (AEW + CAP without tanker: no AAR checklist; with a tanker: present; no CAP: no CAP checklist).
 - [ ] **PowerPoint: text overflowing the boxes** (staff 3 Dec, slide "Rules of engagement & SPINS": the SPINS list runs out of the card and off the slide): the text boxes rely on `fit: 'shrink'`, which PowerPoint applies only when the text is edited (and Google Slides / LibreOffice / the preview never), so long lists overflow. Fix for every slide with a list or a long text (ROE / SPINS, briefing, serials, flight plans, CAP, frequencies…):
   - estimate the lines of the text for the box (characters per line from width and font size) and choose the font size (down to 10 pt); if it still does not fit, **continue on a second slide** ("SPINS (cont.)") instead of shrinking further;
   - tables: split the rows over more slides (as the flight plans already do);
