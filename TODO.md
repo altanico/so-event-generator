@@ -2,7 +2,11 @@
 
 ## Next build
 
-(nothing yet)
+- [ ] **NOTAM: one NOTAM for areas with the same limits; merged area = one NOTAM** (staff 3 Dec, screenshot: R21A and R21B, both FL125–FL240, give two NOTAMs; with the merge function three):
+  - `notamList()` writes one NOTAM per reserved area. Group the published areas that have the **same vertical limits, same NOTAM type (Q code) and same ATS unit** into **one NOTAM**: E) "… LI R21A SARA, LI R21B SARA (AS PUBLISHED IN AIP ITALIA ENR 5.1.2) ACT …", Q) centre / radius covering all of them, F) / G) the common limits. Areas with different limits or ATS unit stay separate.
+  - **Merged area** (custom area with `parts`): today the merged area gets its NOTAM *and* each part keeps its own → 3. The parts of a chosen merged area must not get a NOTAM of their own: only the merged one.
+  - numbering stays consecutive (W1001, W1002…); NOTAM shown in the masterplan, public page and the NOTAM card.
+  - Test (R21A + R21B same limits → 1 NOTAM naming both; one with different limits → 2; merged area of the two → 1).
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
