@@ -2,7 +2,7 @@
 
 ## Next build
 
-- [ ] **Authentication: RAMROD only, no letter table** (staff 3 Dec: "non avevo detto di inserire solo la RAMROD? io onestamente non so nemmeno come usarla quella tabella"; the 19 Nov decision recorded letter-line table + RAMROD): drop the "Authentication table" (letter lines) from the GCI pack, kneeboards, SPINS and phraseology; keep "Authentication: REQUIRED / NOT REQUIRED" and the **RAMROD** (10-letter word, digit table, examples) with one line on how to use it (numbers – codes, fuel, positions – passed as the RAMROD letters). SPINS: "Authentication: REQUIRED – numbers passed with the RAMROD (given at the briefing)". Test (GCI pack / kneeboard without the letter table, RAMROD present; public data without RAMROD).
+- [ ] **Authentication: no letter table; numbers with the SARNEG** (staff 3 Dec: "toglila proprio. la ramrod non serve per cifrare i numeri, per cifrare i numeri si usa la SARNEG"): remove the "Authentication table" (letter lines) everywhere (GCI pack, kneeboards, SPINS, phraseology, the "Autenticazione richiesta (tabella di autenticazione + RAMROD)" switch text). Numbers passed on the radio are encoded with the **SARNEG** (10-letter word, letter n = digit n), not the RAMROD: today the tool calls RAMROD what is a SARNEG (`ramrod()`, glossary "RAMROD: … used to pass numbers") – rename / fix. **Waiting for the staff: what the RAMROD is used for in their procedure** (keep it with the right meaning, or drop it). Test (no letter table in any output; SARNEG with digit table and examples; nothing of it in the public data).
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
