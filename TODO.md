@@ -2,12 +2,7 @@
 
 ## Next build
 
-- [ ] **RED airports optional – the planner decides** (staff 3 Dec, screenshots: "Aeroporti RED nella storia (dal confine): LIBA Amendola"; public page "RED – hostile forces · holding LIBA"; "voglio che ci sia la possibilità di NON far comparire gli aeroporti RED. non ci deve essere per forza"):
-  - in "Basi degli assetti" the line "Aeroporti RED nella storia" becomes editable like the BLUE bases: chips with × to remove one, "+ aggiungi" from the military aerodromes on the RED side, and a switch **"Nessun aeroporto RED"** (the event then has no RED-held aerodrome at all);
-  - the planner's choice is saved (`S.redMan`: list, or empty = none) and kept when the border / theatre changes (only aerodromes that end up on the BLUE side are dropped, with a note);
-  - default proposal (no choice made yet): only military aerodromes on the RED side **near the front** (≤ 250 km and inside the theatre area) – no more "the nearest one wherever it is" (`redHeld()` kept LIBA ~400 km away in Nord-Est); none near → none proposed;
-  - every output follows: map (red symbol only for the chosen ones), public page / masterplan / slides ("RED – hostile forces" without "holding …" when there are none), scenario texts.
-  - Test (NE default: no LIBA; add one, remove it, "Nessun aeroporto RED" → none in the map / public data / masterplan; a theatre with a RED aerodrome near the front: proposed).
+(nothing yet)
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
@@ -50,6 +45,16 @@ Waiting for the data: the staff looks for the list of the Italian HEMS bases and
   - Route editor in the flight plan card: a list of the route points (symbol, name, type, coordinates, airway to the next point) with ▲ ▼ ✕ per row and a search box "Aggiungi punto" (type RIS… -> RISOM, VRP code / name, coordinates 4530N01230E); map and list stay in sync. On the map: click a navigation point -> popup "Aggiungi alla rotta" / "Sostituisci il punto n"; drag and insert on a leg stay; the route text (field 15) rebuilt from the list.
   - Symbols: ICAO Annex 4 standard (staff 21 Nov: no AIP GEN 2.3 legend needed).
   - Done as: map button "🧭 Navigazione ▾" opens the panel (master switch, 12 switches with their symbol: VOR / VOR-DME, VORTAC, TACAN / DME, NDB, en-route fixes, terminal fixes (off by default), FRA points, VRP, military points, military gates, lower airways, point names), counter of visible points / points appearing on zoom; choice saved in S.navL. ICAO Annex 4 SVG symbols (L.divIcon), names as labels from zoom 8 (navaids) / 9; tooltip with type, frequency, coordinates. With a flight plan open, click on a point -> popup "Aggiungi alla rotta di <cs>" (before the arrival point) or "Sostituisci il punto n". Route editor in the card: table of the points (symbol, name, type, coordinates, via) with ▲ ▼ ✕, search box "Aggiungi punto" (ident prefix, VRP / gate name, coordinates 4530N01230E / 453012N0123045E / 45.5 12.3; Enter adds the first result) and "Posizione". PDF / slide maps do not draw navigation points, so nothing to change there.
+
+## v1.43 build (3 Dec 2026) – done
+
+- [x] **RED airports optional – the planner decides** (staff 3 Dec, screenshots: "Aeroporti RED nella storia (dal confine): LIBA Amendola"; public page "RED – hostile forces · holding LIBA"; "voglio che ci sia la possibilità di NON far comparire gli aeroporti RED. non ci deve essere per forza"):
+  - in "Basi degli assetti" the line "Aeroporti RED nella storia" becomes editable like the BLUE bases: chips with × to remove one, "+ aggiungi" from the military aerodromes on the RED side, and a switch **"Nessun aeroporto RED"** (the event then has no RED-held aerodrome at all);
+  - the planner's choice is saved (`S.redMan`: list, or empty = none) and kept when the border / theatre changes (only aerodromes that end up on the BLUE side are dropped, with a note);
+  - default proposal (no choice made yet): only military aerodromes on the RED side **near the front** (≤ 250 km and inside the theatre area) – no more "the nearest one wherever it is" (`redHeld()` kept LIBA ~400 km away in Nord-Est); none near → none proposed;
+  - every output follows: map (red symbol only for the chosen ones), public page / masterplan / slides ("RED – hostile forces" without "holding …" when there are none), scenario texts.
+  - Test (NE default: no LIBA; add one, remove it, "Nessun aeroporto RED" → none in the map / public data / masterplan; a theatre with a RED aerodrome near the front: proposed).
+  - Done as (v1.43): `redCands()` / `redHeld()` (default ≤ 250 km from the front, `S.redMan` list chosen by the planner, `S.redNone` = no RED aerodrome), `redPickHtml()` in "Basi degli assetti" (chips with ×, "+ add", "Nessun aeroporto RED", "Torna alla proposta automatica", warning when a chosen one ends up BLUE); slides / masterplan / public page without "holding …" when there are none. Test red.js.
 
 ## v1.42.1 (3 Dec 2026) – done
 

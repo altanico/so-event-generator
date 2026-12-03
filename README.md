@@ -93,6 +93,10 @@ The generator never proposes a route: every flight plan starts as departure → 
 - Events: "Basi degli assetti" = only the departure / arrival bases of the participants (several, all equal, no meaning in the story); the base of each flight is automatic or chosen in the flights table. The RED airfields of the story are computed from the border.
 - Simple mission "Calibration" (Navigation & Training): FLIGHTCHECK P-180 from LIRE; one or more checks (VOR / TACAN / NDB, ILS, PAPI, PAR) at one of the 19 military aerodromes, filtered by what each aerodrome has.
 
+## RED aerodromes optional (v1.43)
+
+- "Aeroporti RED nella storia" (Basi degli assetti) is chosen by the planner: remove / add aerodromes on the RED side of the border, or "Nessun aeroporto RED". Without a choice, only RED-side military aerodromes within 250 km of the front are proposed.
+
 ## Generic flight plans, CAPs in the documents (v1.41)
 
 - After "Genera scenario", tab 4 has one generic flight plan per role of "Cosa serve" (callsign and aircraft to be confirmed); the routes are built as usual and go into the masterplan / Mission pack and the slides. When the participants are added, each flight takes over the route of its role.
