@@ -2,7 +2,7 @@
 
 ## Next build
 
-(nothing yet)
+- [ ] **NOTAM grouping only for adjacent areas** (staff 3 Dec: "non è che poi unisce aree distanti tra loro solo perché hanno le stesse quote?" – yes, v1.45 groups by limits / type / ATS unit only): group into one NOTAM only areas that **touch or overlap** (shared border, or edges within 1 NM), as connected groups (A–B–C chain = one NOTAM); far-apart areas with the same limits stay in separate NOTAMs. Test (R21A + R21B adjacent → 1; two areas with the same limits far apart → 2; chain of three adjacent → 1).
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
