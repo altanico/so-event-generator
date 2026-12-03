@@ -19,6 +19,11 @@ const r=await page.evaluate(async()=>{ const o={f:[]}; APP.S=APP.newScenario(); 
   // slides (generic deck): CAP slide and generic flight plans
   const deck=await APP.deckGeneric(); const seen=new WeakSet(), js=JSON.stringify(deck,(k,v)=>{ if(v&&typeof v==='object'){ if(seen.has(v)) return; seen.add(v);} return v; }) || '';
   if(!/"CAP"/.test(js)||!/GIPUK/.test(js)) o.f.push('deck: CAP slide'); if(!/Generic flight plans/.test(js)) o.f.push('deck: generic flight plans');
+  // v1.42: "Adattamento" opened without participants (0 flights) → still the generic plans
+  APP.S.roster={pilots:[],controllers:[]}; APP.tailor(); if(APP.S.t&&APP.S.t.flights.length) o.f.push('flights without participants?');
+  if(!APP.genFlights().length||APP.fplAll().length!==gf.length) o.f.push('generic plans lost after an empty Adattamento '+APP.fplAll().length);
+  APP.TAB='fpl'; APP.renderAll(); const pt=document.querySelector('#panel').textContent; if(!/Piani generici per ruolo/.test(pt)||!document.querySelector('#panel [data-fplsel]')) o.f.push('tab 4 after an empty Adattamento: '+pt.slice(0,120));
+  if(APP.fplBuild(d).pts.map(x=>x.name).join()!==pts) o.f.push('generic route lost after an empty Adattamento');
   // participants: the real DCA flight takes over the generic route, with its callsign
   APP.S.roster={pilots:[],controllers:[]}; APP.parseLines('2x EF-2000\n1x G550 CAEW'); APP.tailor(); const dca=APP.S.t.flights.find(x=>x.task==='DCA'); const q=APP.fplBuild(dca);
   if(q.pts.map(x=>x.name).join()!==pts) o.f.push('route not taken over '+q.pts.map(x=>x.name)+' vs '+pts); if(/DCA1/.test(q.out.f7)) o.f.push('generic callsign kept '+q.out.f7);
