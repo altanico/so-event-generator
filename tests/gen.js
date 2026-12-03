@@ -11,7 +11,11 @@ const r=await page.evaluate(async()=>{ const o={f:[]}; APP.S=APP.newScenario(); 
   const gf=APP.genFlights(); if(!gf.some(f=>f.task==='DCA')||!gf.some(f=>f.task==='AEW')||gf.some(f=>f.task==='TARGET')) o.f.push('generic flights '+gf.map(f=>f.task));
   APP.TAB='fpl'; APP.renderAll(); if(!/Piani generici per ruolo/.test(document.querySelector('#panel').textContent)) o.f.push('generic banner');
   { APP.S.fplSel='G-DCA'; APP.renderAll(); const i=document.querySelector('#panel input[data-genac="DCA"]'); if(!i) o.f.push('no aircraft field in the generic plan'); else { i.value='EF-2000 Typhoon'; i.dispatchEvent(new Event('change',{bubbles:true})); const g=APP.genFlights().find(f=>f.task==='DCA'); if(g.type!=='EF-2000 Typhoon'||!/EF2K|EUFI/.test(APP.fplBuild(g).out.f9||'')) o.f.push('generic aircraft change '+g.type+' '+APP.fplBuild(g).out.f9); } }
-  const d=gf.find(f=>f.task==='DCA'); APP.S.fplSel=d.id; APP.renderAll(); APP.routeMapClick([45.5,12.0]); APP.routeMapClick([45.8,12.4]); const p=APP.fplBuild(d); if(!p.pts.length) o.f.push('generic route not created');
+  const d=gf.find(f=>f.task==='DCA');
+  { // tabs and "Copia il piano" work on the generic plans
+    APP.S.fplSel='G-AEW'; APP.renderAll(); const tb=document.querySelector('#panel [data-fplsel="G-DCA"]'); if(!tb) o.f.push('no tab for DCA 1'); else { tb.click(); if(APP.fplSelF().id!=='G-DCA') o.f.push('tab click does not select the generic plan'); }
+    let copied=null; const w=navigator.clipboard&&navigator.clipboard.writeText; try { Object.defineProperty(navigator,'clipboard',{value:{writeText:x=>{copied=x;return Promise.resolve();}},configurable:true}); } catch(e){}
+    const cb=document.querySelector('#panel [data-fplcopy]'); if(cb){ cb.click(); await new Promise(r=>setTimeout(r,50)); } if(!copied||!/^\(FPL-/.test(copied)) o.f.push('copy button: '+copied); } APP.S.fplSel=d.id; APP.renderAll(); APP.routeMapClick([45.5,12.0]); APP.routeMapClick([45.8,12.4]); const p=APP.fplBuild(d); if(!p.pts.length) o.f.push('generic route not created');
   const pts=p.pts.map(x=>x.name).join();
   // masterplan (generic): generic plans + CAP table with the fix; PDF map draws the CAP
   const P=PDFLib.PDFPage.prototype, od=P.drawText, t=[]; P.drawText=function(x,op){t.push(x); return od.call(this,x,op);}; try { const a=await APP.mpAssets(); await APP.buildMasterplanPdf(null,a,null); } finally { P.drawText=od; }
