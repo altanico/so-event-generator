@@ -2914,7 +2914,12 @@ function notamList() {
       one(z, `MIL EXER ${ex} WILL TAKE PLACE WI ${z.name.toUpperCase()} FORMED BY ${ps.map(nName).join(', ')} (AS PUBLISHED IN AIP ITALIA ${[...new Set(ps.map(q => q.section || 'ENR 5'))].join(' / ')}) WITH THE VERTICAL LIMITS BELOW. ${avoid}`); continue; }
     if (z.custom) { one(z, `MIL EXER ${ex} WILL TAKE PLACE. TEMPO ${z.type === 'D' ? 'DANGER' : z.type === 'R' ? 'RESTRICTED' : z.type === 'TRA' ? 'RESERVED' : 'SEGREGATED'} AREA ${z.name.toUpperCase()} ACT WI AREA BOUNDED BY: ${z.poly.concat([z.poly[0]]).map(nLL).join(' - ')}. ${avoid}`); continue; }
     const a = zoneAts(z), k = [QCODE[z.type] || 'QRTCA', ...lims(z), a && a.unit || ''].join('|'); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(z); }
-  for (const zs of groups.values()) { const z = zs[0], secs = [...new Set(zs.map(x => x.section).filter(Boolean))];
+  // only areas that touch or overlap (edges within 1 NM) share a NOTAM (staff 3 Dec): connected groups, far-apart areas stay separate
+  const near = (A, B) => { if (A.poly.some(p => pip(p, B.poly)) || B.poly.some(p => pip(p, A.poly))) return true; const o = A.poly[0], k = Math.cos(o[0] * Math.PI / 180) * 111.32, xy = p => [(p[1] - o[1]) * k, (p[0] - o[0]) * 110.57];
+    const seg = (p, a, b) => { const [px, py] = xy(p), [ax, ay] = xy(a), [bx, by] = xy(b), dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, u = l ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l)) : 0; return Math.hypot(px - ax - u * dx, py - ay - u * dy); };
+    const d = (P, Q) => Math.min(...P.map(p => Math.min(...Q.map((q, i) => seg(p, q, Q[(i + 1) % Q.length]))))); return Math.min(d(A.poly, B.poly), d(B.poly, A.poly)) <= 1.852; };
+  const comps = []; for (const zs of groups.values()) { const left = zs.slice(); while (left.length) { const c = [left.shift()]; for (let i = 0; i < c.length; i++) for (let j = left.length - 1; j >= 0; j--) if (near(c[i], left[j])) c.push(left.splice(j, 1)[0]); comps.push(c.sort((x, y) => zs.indexOf(x) - zs.indexOf(y))); } }
+  for (const zs of comps) { const z = zs[0], secs = [...new Set(zs.map(x => x.section).filter(Boolean))];
     const ref = secs.length ? `AS PUBLISHED IN AIP ITALIA ${secs.join(' / ')}` : z.type === 'IND' ? 'AEW AREA AS PUBLISHED IN AIP ITALIA' : 'AS PUBLISHED IN AIP ITALIA';
     one(zs, `MIL EXER ${ex} WILL TAKE PLACE. ${zs.map(nName).join(', ')} (${ref}) ACT. ${avoidOf(z).replace(/THE AREA$/, zs.length > 1 ? 'THE AREAS' : 'THE AREA')}.`); }
   for (const z of cors) one(z, `MIL EXER ${ex}: ${z.name.toUpperCase()} ACT FOR TRANSIT OF EXER ACFT, ${2 * z.half} NM WIDE ALONG ${z.axis.map((p, k) => z.wpt && z.wpt[k] ? z.wpt[k] : nLL(p)).join(' - ')} (AS PUBLISHED IN AIP ITALIA ${z.section || 'ENR 5.2.2.4'}). NON-PARTICIPATING ACFT SHALL AVOID THE CORRIDOR.`);
@@ -3151,14 +3156,15 @@ function applyGCI(t) {
   const need = scr.length || caps.length || aa.length || dynInj.length;
   t.gci = need ? { ctl, ctlFreq, scr, injects, auth: authTables(), control, blocks, kill, card, ph, checklists: { ...GCI_CHECK, intercept: GCI_CHECK.intercept.filter(x => authOn() || x !== 'Authentication'), cap: GCI_CHECK.cap.filter(x => authOn() || x !== 'Authentication'), aar: GCI_CHECK.aar.filter(x => authOn() || x !== 'Authentication') } } : null;
   // SPINS / ROE lines (masterplan)
-  if (need) { const sp = t.spins || (t.spins = []);
+  t.spins = (t.spins || []).filter(x => !(t.gciSp || []).includes(x)); t.gciSp = []; // lines written by an earlier run (the GCI pack is rebuilt when a CAP changes) – no duplicates
+  if (need) { const sp = t.spins, n0 = sp.length;
     sp.push(`Control: ${control.map(([r, c]) => `${r} – ${c}`).join('; ') || 'as briefed'}.`);
     if (authOn()) sp.push(`Authentication with ${ctl}: authentication table (GCI pack, given at the briefing) and RAMROD.`);
     if (blocks) sp.push(`Block deconfliction: BLUE block ${blocks.blue}, RED / target block ${blocks.red}. ${blocks.note}`);
     kill.forEach(k => sp.push(k));
     if (scr.length) sp.push(`QRA: TANGO SCRAMBLE ORDER from TWR or the briefed channel (format in the GCI pack, dynamic items given live). Exit gates 15 NM from the base: NOVEMBER, ECHO, SIERRA, WHISKEY. Interceptors fly IOAT until the task is complete, then RTB IFR or VOAT.`);
     if (scr.length) sp.push('VID data in this order: aircraft type, colours / markings, heading, level, speed, weapons / configuration (military), registration.');
-    caps.forEach(c => sp.push(`${c.cs || c.name}: ${c.type} (${c.desc}) – anchor ${c.anchor}, inbound ${String(c.inbound).padStart(3, '0')}°M, leg ${c.leg} NM, ${c.turn === 'RIGHT' ? 'RIGHT' : 'LEFT'} turns, ${c.alt}; HOT leg ${c.auto ? 'towards the threat' : 'on the inbound track'}.`)); }
+    caps.forEach(c => sp.push(`${c.cs || c.name}: ${c.type} (${c.desc}) – anchor ${c.anchor}, inbound ${String(c.inbound).padStart(3, '0')}°M, leg ${c.leg} NM, ${c.turn === 'RIGHT' ? 'RIGHT' : 'LEFT'} turns, ${c.alt}; HOT leg ${c.auto ? 'towards the threat' : 'on the inbound track'}.`)); t.gciSp = sp.slice(n0); }
 }
 /* =====================================================================
    5y. AAR / HAAR CARDS (IVAO Italia Manuale AAR v2.0): RV type (default ALPHA with a GCI, otherwise ECHO;
@@ -5646,13 +5652,25 @@ function slideT(p, title, sub) {
   if (sub) s.addText(sub, { x: 0.5, y: 0.82, w: 9, h: 0.28, fontSize: 12, color: K.MUTED, fontFace: FONT, margin: 0, isTextBox: true });
   return s;
 }
-const bullets = (s, items, o) => s.addText(items.map((t, i) => ({ text: t, options: { bullet: { indent: 14 }, breakLine: i < items.length - 1 } })),
-  { fontFace: FONT, color: K.TEXT, fontSize: 14, valign: 'top', paraSpaceAfter: 6, margin: 0.05, isTextBox: true, ...o });
+// text that must fit its box (staff 3 Dec: PowerPoint "shrink on overflow" works only when the text is edited, so the size is chosen here)
+// estimated height in inches of a list of paragraphs at a font size, in a box w inches wide
+const txtH = (items, w, fs, o = {}) => { const cpl = Math.max(8, Math.floor((w - (o.bullet ? 0.25 : 0.1)) * 72 / (fs * (o.mono ? 0.6 : 0.5)))), lh = fs * 1.22 / 72, gap = (o.gap != null ? o.gap : 6) / 72;
+  return items.reduce((h, t) => h + String(t).split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / cpl)), 0) * lh + gap, 0); };
+// font size that fits (fs0 → min); returns { fs, n } with n = how many items fit at that size
+function fitFs(items, w, h, fs0, min = 10, o = {}) { for (let fs = fs0; fs >= min; fs -= 0.5) if (txtH(items, w, fs, o) <= h) return { fs, n: items.length };
+  let n = items.length; while (n > 1 && txtH(items.slice(0, n), w, min, o) > h) n--; return { fs: min, n }; }
+// bullet list in a box: font size chosen to fit; returns the items that did not fit (for a continuation slide)
+const bullets = (s, items, o) => { const fs0 = o.fontSize || 14, f = o.h && o.w ? fitFs(items, o.w, o.h, fs0, o.min || 10, { bullet: 1 }) : { fs: fs0, n: items.length }, shown = items.slice(0, f.n), { min, ...oo } = o;
+  if (shown.length) s.addText(shown.map((t, i) => ({ text: t, options: { bullet: { indent: 14 }, breakLine: i < shown.length - 1 } })),
+    { fontFace: FONT, color: K.TEXT, valign: 'top', paraSpaceAfter: 6, margin: 0.05, isTextBox: true, ...oo, fontSize: f.fs, fit: undefined });
+  return items.slice(f.n); };
+// plain text in a box: font size chosen to fit (down to min)
+const fitText = (txt, w, h, fs0, min = 10, mono) => fitFs([txt], w, h, fs0, min, { mono, gap: 0 }).fs;
 function card(s, x, y, w, h, head, body, col, o = {}) {
   s.addShape('roundRect', { x, y, w, h, fill: { color: K.PANEL }, line: { color: K.LINE, width: 0.75 }, rectRadius: 0.08 });
   s.addShape('ellipse', { x: x + 0.18, y: y + 0.2, w: 0.16, h: 0.16, fill: { color: col }, line: { color: col } });
   s.addText(head, { x: x + 0.42, y: y + 0.1, w: w - 0.55, h: 0.36, fontSize: o.headSize || 14, bold: true, color: col === K.BLUE ? K.BLUEL : col === K.RED ? K.REDL : K.TEXT, fontFace: FONT, margin: 0, valign: 'middle', isTextBox: true });
-  if (body) s.addText(body, { x: x + 0.18, y: y + 0.5, w: w - 0.36, h: h - 0.6, fontSize: o.size || 12, color: K.TEXT, fontFace: FONT, valign: 'top', margin: 0, isTextBox: true, fit: 'shrink' });
+  if (body) s.addText(body, { x: x + 0.18, y: y + 0.5, w: w - 0.36, h: h - 0.6, fontSize: fitText(body, w - 0.36, h - 0.6, o.size || 12, Math.min(10, o.size || 12)), color: K.TEXT, fontFace: FONT, valign: 'top', margin: 0, isTextBox: true });
 }
 function table(s, head, rows, o) {
   const hdr = head.map(h => ({ text: h, options: { bold: true, color: K.MUTED, fill: { color: K.PANEL2 }, fontSize: 10.5 } }));
@@ -5673,7 +5691,7 @@ function chunk(a, n) { const out = []; for (let i = 0; i < a.length; i += n) out
 function cover(p, sub) {
   const s = p.addSlide({ masterName: 'COVER' }); const th = theatre();
   s.addText(isInternal() ? 'TRAINING MISSION' : isSog() ? `${(S.org.name || 'VFS').toUpperCase()} · IVAO SPECIAL OPERATIONS GROUP` : 'IVAO SPECIAL OPERATIONS · TRAINING', { x: 0.7, y: 1.0, w: 8.6, h: 0.3, fontSize: 12, color: K.MUTED, bold: true, charSpacing: 3, fontFace: FONT, margin: 0, isTextBox: true });
-  s.addText(S.meta.op, { x: 0.7, y: 1.4, w: 8.6, h: 1.0, fontSize: 40, bold: true, color: 'FFFFFF', fontFace: FONT, margin: 0, isTextBox: true, fit: 'shrink' });
+  s.addText(S.meta.op, { x: 0.7, y: 1.4, w: 8.6, h: 1.0, fontSize: fitText(S.meta.op, 8.6, 1.0, 40, 20), bold: true, color: 'FFFFFF', fontFace: FONT, margin: 0, isTextBox: true });
   s.addText(sub, { x: 0.7, y: 2.45, w: 8.6, h: 0.45, fontSize: 20, color: K.AMBER, fontFace: FONT, margin: 0, isTextBox: true });
   s.addShape('ellipse', { x: 0.72, y: 3.33, w: 0.18, h: 0.18, fill: { color: K.BLUE }, line: { color: K.BLUE } });
   s.addText(S.factions.blue, { x: 1.0, y: 3.22, w: 3.6, h: 0.4, fontSize: 15, bold: true, color: K.BLUEL, fontFace: FONT, margin: 0, isTextBox: true });
@@ -5697,7 +5715,7 @@ async function deckGeneric() {
   cover(p, 'Scenario overview · call for participation');
   // Situation
   let s = slideT(p, 'Situation', `${th.name} · FIR ${th.fir}`);
-  s.addText(S.background, { x: 0.5, y: 1.2, w: 5.6, h: 3.9, fontSize: 13, color: K.TEXT, fontFace: FONT, valign: 'top', margin: 0, isTextBox: true, fit: 'shrink', paraSpaceAfter: 6 });
+  s.addText(S.background, { x: 0.5, y: 1.2, w: 5.6, h: 3.9, fontSize: fitText(S.background, 5.6, 3.9, 13, 9), color: K.TEXT, fontFace: FONT, valign: 'top', margin: 0, isTextBox: true, paraSpaceAfter: 6 });
   if (PROF().sober) { card(s, 6.4, 1.2, 3.1, 1.85, 'Event', evLabel(), K.BLUE); card(s, 6.4, 3.25, 3.1, 1.85, 'Bases', S.blueBases.join(', ') || '—', K.CYAN); }
   else { card(s, 6.4, 1.2, 3.1, 1.85, S.factions.blue, `BLUE – friendly forces\nBases: ${S.blueBases.join(', ')}`, K.BLUE);
   card(s, 6.4, 3.25, 3.1, 1.85, S.factions.red, `RED – hostile forces${RB().length ? `\nHolding: ${RB().join(', ')}` : ''}`, K.RED); }
@@ -5711,7 +5729,7 @@ async function deckGeneric() {
   { const cl = capList().filter(a => a.cap); if (cl.length) { s = slideT(p, 'CAP', 'The anchor is the holding fix · inbound track °M · leg · turns'); table(s, ['CAP', 'Type', 'Fix (anchor)', 'Inbound / leg / turn', 'Levels', 'Flight'], cl.map(a => capRow(a).map(x => typeof x === 'object' ? { text: x.t, options: { bold: true } } : x)), { colW: [1.3, 0.9, 2.7, 1.8, 1.2, 1.1] }); } }
   if (mpOn('fpl') && genT()) chunk(fplDocs(), 2).forEach((rows, i) => { s = slideT(p, 'Generic flight plans' + (i ? ' (cont.)' : ''), 'One per role · callsigns and aircraft to be confirmed · check and adapt before filing');
     rows.forEach((q, k) => { card(s, 0.5 + k * 4.55, 1.2, 4.4, 3.9, q.type ? `${q.cs} · ${q.type}` : q.cs, null, K.BLUE);
-      s.addText(q.txt, { x: 0.65 + k * 4.55, y: 1.72, w: 4.1, h: 3.25, fontSize: 10, fontFace: 'Courier New', color: K.TEXT, valign: 'top', margin: 0, isTextBox: true, fit: 'shrink' }); }); });
+      s.addText(q.txt, { x: 0.65 + k * 4.55, y: 1.72, w: 4.1, h: 3.25, fontSize: fitText(q.txt, 4.1, 3.25, 10, 7, true), fontFace: 'Courier New', color: K.TEXT, valign: 'top', margin: 0, isTextBox: true }); }); });
   // Threat assessment cards (max 6 per slide)
   if (PROF().sober) chunk(PROF().list, 6).forEach((grp, gi) => {
     s = slideT(p, 'Event types & objectives' + (gi ? ' (cont.)' : ''), 'What the exercise trains');
@@ -5744,7 +5762,7 @@ async function deckBrief() {
   cover(p, 'Mission briefing');
   // Situation
   let s = slideT(p, 'Situation', `${th.name} · FIR ${th.fir}`);
-  s.addText(S.background, { x: 0.5, y: 1.2, w: 5.6, h: 3.9, fontSize: 13, color: K.TEXT, fontFace: FONT, valign: 'top', margin: 0, isTextBox: true, fit: 'shrink' });
+  s.addText(S.background, { x: 0.5, y: 1.2, w: 5.6, h: 3.9, fontSize: fitText(S.background, 5.6, 3.9, 13, 9), color: K.TEXT, fontFace: FONT, valign: 'top', margin: 0, isTextBox: true });
   const nT = t.threats.filter(x => x.status !== 'AVOID').length;
   if (PROF().sober) { card(s, 6.4, 1.2, 3.1, 1.2, `${t.flights.length} flights`, `${t.flights.reduce((a, f) => a + f.size, 0)} aircraft · ${S.roster.controllers.length} controllers`, K.BLUE); card(s, 6.4, 2.55, 3.1, 1.2, `${(t.serials || []).length} serials`, evLabel(), K.CYAN); card(s, 6.4, 3.9, 3.1, 1.2, 'Objectives', evObjectives().slice(0, 2).join(' '), K.AMBER); }
   else {
@@ -5792,7 +5810,8 @@ async function deckBrief() {
       t.objectives.filter(o => o.flight === f.id).forEach(o => lines.push({ text: `→ ${o.id} ${o.name} · ${fmtLL(o.pos)}`, options: { fontSize: 11, color: K.BLUEL, breakLine: true } }));
       t.airspace.filter(a => a.flight === f.id).forEach(a => lines.push({ text: `→ ${AST[a.type]}: ${a.name}${a.alt ? ' · ' + a.alt : ''}`, options: { fontSize: 11, color: K.CYAN, breakLine: true } }));
       lines.push({ text: ' ', options: { fontSize: 6, breakLine: true } }); });
-    s.addText(lines, { x: 0.5, y: 1.2, w: 4.9, h: 3.9, color: K.TEXT, fontFace: FONT, valign: 'top', margin: 0, isTextBox: true, fit: 'shrink' });
+    { const big = lines.reduce((m, l) => Math.max(m, l.options.fontSize || 11), 0), fs = fitText(lines.map(l => l.text).join('\n'), 4.9, 3.9, big, 7), k = fs / big; if (k < 1) lines.forEach(l => { l.options.fontSize = Math.max(6, Math.round((l.options.fontSize || 11) * k * 2) / 2); }); }
+    s.addText(lines, { x: 0.5, y: 1.2, w: 4.9, h: 3.9, color: K.TEXT, fontFace: FONT, valign: 'top', margin: 0, isTextBox: true });
   }
   // AIB (pilot side)
   if (REL().aib && S.aib && mpOn('aib')) { s = slideT(p, 'Aerial firefighting', 'Every drop is cleared by the DOS on TBT');
@@ -5813,7 +5832,7 @@ async function deckBrief() {
     table(s, ['No.', 'Flights', 'Task', 'Success criteria'], rows.map(r => [{ text: r.id + '\n' + r.kind, options: { bold: true, color: K.AMBER } }, r.flights.map(id => (t.flights.find(f => f.id === id) || {}).cs).filter(Boolean).join('\n'), r.title + '\n' + r.text, r.success]), { colW: [0.8, 1.4, 4.4, 2.4], fontSize: 8.5 }); });
   if (mpOn('fpl')) chunk(fplDocs(), 2).forEach((rows, i) => { s = slideT(p, 'Suggested flight plans' + (i ? ' (cont.)' : ''), (fplIcao() ? 'OAT in ICAO format (field 15)' : 'Italian OAT format – field 18 RMK/OAT') + ' · check and adapt before filing');
     rows.forEach((q, k) => { card(s, 0.5 + k * 4.55, 1.2, 4.4, 3.9, q.type ? `${q.cs} · ${q.size} × ${q.type}` : q.cs, null, K.BLUE);
-      s.addText(q.txt, { x: 0.65 + k * 4.55, y: 1.72, w: 4.1, h: 3.25, fontSize: 10, fontFace: 'Courier New', color: K.TEXT, valign: 'top', margin: 0, isTextBox: true, fit: 'shrink' }); }); });
+      s.addText(q.txt, { x: 0.65 + k * 4.55, y: 1.72, w: 4.1, h: 3.25, fontSize: fitText(q.txt, 4.1, 3.25, 10, 7, true), fontFace: 'Courier New', color: K.TEXT, valign: 'top', margin: 0, isTextBox: true }); }); });
   if (routesOf(t).length) chunk(routesOf(t), 5).forEach((rows, i) => { s = slideT(p, 'Navigation routes' + (i ? ' (cont.)' : ''), 'Reference points inside the reserved areas');
     table(s, ['Flight', 'Route', 'Level', 'Points (coordinates)'], rows.map(a => [(t.flights.find(f => f.id === a.flight) || {}).cs || '', a.kind === 'LOW' ? 'Low level' : 'IFR', a.alt || '', (a.names || []).map((n, k) => `${n} ${fmtLL(a.pts[k])}`).join('\n')]), { colW: [1.2, 1.0, 1.4, 5.4], fontSize: 8.5 }); });
   // Airspace control measures
@@ -5830,9 +5849,13 @@ async function deckBrief() {
   // ROE / SPINS
   s = slideT(p, PROF().sober ? 'Exercise rules & SPINS' : 'Rules of engagement & SPINS');
   card(s, 0.5, 1.2, 4.4, 3.9, PROF().sober ? 'Rules' : 'ROE', null, PROF().sober ? K.BLUE : K.RED);
-  bullets(s, t.roe, { x: 0.68, y: 1.72, w: 4.05, h: 3.3, fontSize: 11.5, fit: 'shrink' });
+  let roeL = bullets(s, [...new Set(t.roe)], { x: 0.68, y: 1.72, w: 4.05, h: 3.3, fontSize: 11.5 });
   card(s, 5.1, 1.2, 4.4, 3.9, 'SPINS', null, K.CYAN);
-  bullets(s, t.spins, { x: 5.28, y: 1.72, w: 4.05, h: 3.3, fontSize: 11.5, fit: 'shrink' });
+  let spL = bullets(s, [...new Set(t.spins)], { x: 5.28, y: 1.72, w: 4.05, h: 3.3, fontSize: 11.5 });
+  for (let k = 0; (roeL.length || spL.length) && k < 6; k++) { s = slideT(p, (PROF().sober ? 'Exercise rules & SPINS' : 'Rules of engagement & SPINS') + ' (cont.)');
+    if (roeL.length && spL.length) { card(s, 0.5, 1.2, 4.4, 3.9, (PROF().sober ? 'Rules' : 'ROE') + ' (cont.)', null, PROF().sober ? K.BLUE : K.RED); roeL = bullets(s, roeL, { x: 0.68, y: 1.72, w: 4.05, h: 3.3, fontSize: 11.5 });
+      card(s, 5.1, 1.2, 4.4, 3.9, 'SPINS (cont.)', null, K.CYAN); spL = bullets(s, spL, { x: 5.28, y: 1.72, w: 4.05, h: 3.3, fontSize: 11.5 }); }
+    else { const r = roeL.length, it = r ? roeL : spL; card(s, 0.5, 1.2, 9.0, 3.9, r ? (PROF().sober ? 'Rules' : 'ROE') + ' (cont.)' : 'SPINS (cont.)', null, r ? K.RED : K.CYAN); const rest = bullets(s, it, { x: 0.68, y: 1.72, w: 8.65, h: 3.3, fontSize: 11.5 }); if (r) roeL = rest; else spL = rest; } }
   // Timeline
   s = slideT(p, 'Timeline', `H-hour: ${S.meta.hHour || 'TBD'}${S.meta.date ? ' · ' + S.meta.date : ''}`);
   const tl = t.timeline, n = tl.length, step = 9 / Math.max(n, 1);
@@ -5840,7 +5863,7 @@ async function deckBrief() {
   tl.forEach(([time, ev], i) => { const x = 0.5 + i * step + step / 2;
     s.addShape('ellipse', { x: x - 0.09, y: 2.51, w: 0.18, h: 0.18, fill: { color: time.includes('PUSH') || ev.includes('PUSH') ? K.AMBER : K.BLUE }, line: { color: 'FFFFFF', width: 1 } });
     s.addText(time, { x: x - step / 2, y: i % 2 ? 2.85 : 1.85, w: step, h: 0.3, fontSize: 11, bold: true, color: K.AMBER, align: 'center', fontFace: FONT, margin: 0, isTextBox: true });
-    s.addText(ev, { x: x - step / 2 - 0.1, y: i % 2 ? 3.15 : 1.25, w: step + 0.2, h: 0.6, fontSize: 10, color: K.TEXT, align: 'center', valign: i % 2 ? 'top' : 'bottom', fontFace: FONT, margin: 0, isTextBox: true, fit: 'shrink' }); });
+    s.addText(ev, { x: x - step / 2 - 0.1, y: i % 2 ? 3.15 : 1.25, w: step + 0.2, h: 0.6, fontSize: fitText(ev, step + 0.2, 0.6, 10, 7), color: K.TEXT, align: 'center', valign: i % 2 ? 'top' : 'bottom', fontFace: FONT, margin: 0, isTextBox: true }); });
   // Code words
   s = slideT(p, 'Code words');
   table(s, ['Code word', 'Meaning'], t.codewords.map(([w, m]) => [{ text: w, options: { bold: true, color: K.AMBER } }, m]), { colW: [2.5, 6.5], fontSize: 12 });
@@ -6068,8 +6091,11 @@ async function buildMasterplanPdf(tocPages, assets, mapPng, jsel) {
       h6(`RAMROD ${t.auth.ramrod}`); table([{ h: 'Digit', w: .1 }, ...Array.from({ length: 10 }, (_, k) => ({ h: String(k), w: .09 }))], [[{ t: 'Letter', bold: true }, ...t.auth.ramrod.split('')]], { size: 8 });
       para(`Examples: ${t.auth.examples.map(([n, c]) => `${n} = ${c}`).join(' · ')}. Abort codes and other numbers are passed with the RAMROD letters.`, { size: 8 }); } else { h1('Authentication'); para('Authentication NOT REQUIRED for this event.'); }
     if (t.caps && t.caps.length) { h1('CAPs'); table([{ h: 'CAP', w: .16 }, { h: 'Flight', w: .12 }, { h: 'Type', w: .14 }, { h: 'Anchor', w: .24 }, { h: 'Inbound / leg / turn', w: .2 }, { h: 'Levels', w: .14 }], t.caps.map(c => [c.name, c.cs, c.type, c.anchor, `${String(c.inbound).padStart(3, '0')}°M / ${c.leg} NM / ${c.turn}`, c.alt]), { size: 7.5 }); }
-    h1('Control checklists');
-    h5('Air interception'); bullets(G.checklists.intercept.map((x, k) => `${k + 1}. ${x}`)); h5('CAP control'); bullets(G.checklists.cap.map((x, k) => `${k + 1}. ${x}`)); h5('AAR control'); bullets(G.checklists.aar.map((x, k) => `${k + 1}. ${x}`));
+    // only the checklists of what the event has (staff 3 Dec): interception with QRA / interception tasks or ID targets, CAP with a CAP, AAR with a tanker / AAR track
+    const ckI = t.flights.some(f => ['QRA', 'SMI', 'TARGET'].includes(f.task) || f.launch) || (G.scr || []).length > 0, ckC = (t.caps || []).length > 0 || t.airspace.some(a => a.type === 'CAP'),
+      ckA = t.flights.some(f => ['AAR', 'HAAR'].includes(f.task)) || t.airspace.some(a => a.type === 'TRACK' || a.aar);
+    if (ckI || ckC || ckA) { h1('Control checklists');
+      if (ckI) { h5('Air interception'); bullets(G.checklists.intercept.map((x, k) => `${k + 1}. ${x}`)); } if (ckC) { h5('CAP control'); bullets(G.checklists.cap.map((x, k) => `${k + 1}. ${x}`)); } if (ckA) { h5('AAR control'); bullets(G.checklists.aar.map((x, k) => `${k + 1}. ${x}`)); } }
     if (G.ph.length) { h1('Phraseology with the event callsigns'); for (const [title, rows] of G.ph) { h6(title); dlg(rows); } }
     return { pdf, tocMap: {}, custom: !!assets.fonts };
   }
