@@ -2,7 +2,12 @@
 
 ## Next build
 
-- [ ] **Bug – RED airport far away from the theatre** (staff 3 Dec, theatre Nord-Est: "Aeroporti RED nella storia (dal confine): LIBA Amendola"): `redHeld()` takes the military / joint aerodromes on the RED side of the border and keeps the **nearest one whatever its distance** (`i === 0 || d < 250`); in Nord-Est the RED side is the Adriatic and there is no military aerodrome near the front, so the nearest one inside the long RED polygon is LIBA in Puglia (~400 km). Fix: keep only RED aerodromes near the front (≤ 250 km from the front and inside the theatre area); when there is none, show "Nessun aeroporto militare RED vicino al fronte" and leave the RED bases empty (RED flights then come from the sea / outside the map as today without bases). Same rule for the map symbol (red only for real RED bases). Test (NE: no LIBA; a theatre with a RED aerodrome near the front: still listed).
+- [ ] **RED airports optional – the planner decides** (staff 3 Dec, screenshots: "Aeroporti RED nella storia (dal confine): LIBA Amendola"; public page "RED – hostile forces · holding LIBA"; "voglio che ci sia la possibilità di NON far comparire gli aeroporti RED. non ci deve essere per forza"):
+  - in "Basi degli assetti" the line "Aeroporti RED nella storia" becomes editable like the BLUE bases: chips with × to remove one, "+ aggiungi" from the military aerodromes on the RED side, and a switch **"Nessun aeroporto RED"** (the event then has no RED-held aerodrome at all);
+  - the planner's choice is saved (`S.redMan`: list, or empty = none) and kept when the border / theatre changes (only aerodromes that end up on the BLUE side are dropped, with a note);
+  - default proposal (no choice made yet): only military aerodromes on the RED side **near the front** (≤ 250 km and inside the theatre area) – no more "the nearest one wherever it is" (`redHeld()` kept LIBA ~400 km away in Nord-Est); none near → none proposed;
+  - every output follows: map (red symbol only for the chosen ones), public page / masterplan / slides ("RED – hostile forces" without "holding …" when there are none), scenario texts.
+  - Test (NE default: no LIBA; add one, remove it, "Nessun aeroporto RED" → none in the map / public data / masterplan; a theatre with a RED aerodrome near the front: proposed).
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
