@@ -48,6 +48,7 @@ Waiting for the data: the staff looks for the list of the Italian HEMS bases and
 
 ## v1.42.1 (3 Dec 2026) – done
 
+- [x] **"Usa questo piano" and the other route tools dead on the generic plans** (staff 3 Dec): paste button / .fpl file, point search, leg type / level, ↑ / delete point – their handlers required `S.t`; now `FT()`. Test gen.js drives every button of the panel on a generic plan.
 - [x] **"Copia il piano" did nothing; plan tabs / "Scarica tutti i piani" dead for the generic plans** (staff 3 Dec): the click handler required `S.t`; now uses `FT()`. `copyTxt()` falls back to `execCommand('copy')` when the Clipboard API is refused. Test gen.js.
 - [x] **Generic flight plans: aircraft could not be changed** (staff 3 Dec, screenshot DCA 1 with F-35A): field "Velivolo" (list of the role's aircraft + all types, or free text) in the generic plan; saved in `S.genAc`, used for field 9 / performance. Test gen.js.
 

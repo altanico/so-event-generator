@@ -4918,7 +4918,7 @@ function fplPasteApply(f, txt) { const P = fplParse(txt); if (!P) return toast('
 function fplPasteUndo(f) { const M = fplMan(f); if (!M || !M.pasted) return; const g = M.routeGen || { pts: [], legs: [] }; FPLK.forEach(k => delete M[k]); Object.assign(M, g.man || {});
   delete M.pasted; delete M.routeGen; routeSet(f, R => { delete R.spd; R.pts = g.pts || []; R.legs = g.legs && g.legs.length ? g.legs : R.legs.slice(0, 1); }); }
 const FPL_AID = 'Suggested route only: aircraft performance, levels, airway availability, RAD / CDR and SID / STAR are not checked – check and file with your own planning tool.';
-document.addEventListener('change', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.fplfile || !S || !S.t) return; const f = S.t.flights.find(x => x.id === t.dataset.fplfile), fl = t.files && t.files[0]; if (!f || !fl) return;
+document.addEventListener('change', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.fplfile || !S || !FT()) return; const f = FT().flights.find(x => x.id === t.dataset.fplfile), fl = t.files && t.files[0]; if (!f || !fl) return;
   const rd = new FileReader(); rd.onload = () => fplPasteApply(f, String(rd.result || '')); rd.readAsText(fl); t.value = ''; });
 // ZZZZ / unknown aerodromes in field 18 (DEP/ DEST/ name and position)
 function fplZZ(k) { if (!k || !AIRPORTS[k] || AIRPORTS[k][3] !== 'EXT' || !/^ZZZZ/.test(k)) return ''; const a = AIRPORTS[k]; return `${String(a[0] || 'ZZZZ').toUpperCase().replace(/[^A-Z0-9 ]/g, '').trim().slice(0, 20)} ${icaoLL([a[1], a[2]])}`; }
@@ -5179,8 +5179,8 @@ function facEdit(t, end) {
 }
 document.addEventListener('click', e => { const a = e.target.closest('[data-goto]'); if (!a) return; e.preventDefault(); const el = document.getElementById(a.dataset.goto); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 // flight plans tab (v1.22)
-document.addEventListener('click', e => { const t = e.target.closest('[data-navadd],[data-navrep],[data-rpup],[data-rpdel],[data-fpladd],[data-fplclear],[data-radadd],[data-fplpasteok],[data-fplundo],#faddpt'); if (!t || !S || !S.t || MODE !== 'staff') return;
-  const fp = id => S.t.flights.find(x => x.id === id), sel = fplSelF(), d = t.dataset;
+document.addEventListener('click', e => { const t = e.target.closest('[data-navadd],[data-navrep],[data-rpup],[data-rpdel],[data-fpladd],[data-fplclear],[data-radadd],[data-fplpasteok],[data-fplundo],#faddpt'); if (!t || !S || !FT() || MODE !== 'staff') return;
+  const fp = id => FT().flights.find(x => x.id === id), sel = fplSelF(), d = t.dataset;
   if (t.id === 'faddpt') { FADD = !FADD; renderPanel(); if (FADD) toast('Clicca sulla mappa o su un punto di navigazione per aggiungerlo alla rotta'); return; }
   if (d.navadd) { if (!sel) return; MAP && MAP.closePopup && MAP.closePopup(); const n = routeOf(sel).pts.length + 1; routeAppend(sel, rpPt(NAV.pts[+d.navadd])); toast(`Aggiunto come punto ${n}`); return; }
   if (d.navrep) { if (!sel) return; const sl = t.parentElement.querySelector('[data-navrepsel]'), k = +(sl ? sl.value : 0); MAP && MAP.closePopup && MAP.closePopup(); routeSet(sel, R => { if (R.pts[k]) R.pts[k] = rpPt(NAV.pts[+d.navrep]); }); toast('Punto sostituito'); return; }
@@ -5211,7 +5211,7 @@ document.addEventListener('click', e => { const t = e.target.closest('[data-badd
     if (f.cs0 && CSN) { const c = csFromList(k, f.type, f.task, new Set(S.t.flights.filter(x => x !== f).map(x => x.cs))); if (c) f.cs = c; } save(); renderAll(); } });
 let BQT = null; document.addEventListener('input', e => { const t = e.target; if (t.id !== 'bq' || !S) return; S.baseQ = t.value; clearTimeout(BQT); BQT = setTimeout(() => { const pos = t.selectionStart; renderPanel(); const n = document.getElementById('bq'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (er) { } } }, 200); });
 // leg type / level of a route (data-rl="<flight id>|<leg>")
-document.addEventListener('change', e => { const t = e.target, d = t.dataset; if (!d || d.rl == null || !S || !S.t) return; const [id, i] = d.rl.split('|'), f = S.t.flights.find(x => x.id === id); if (!f) return;
+document.addEventListener('change', e => { const t = e.target, d = t.dataset; if (!d || d.rl == null || !S || !FT()) return; const [id, i] = d.rl.split('|'), f = FT().flights.find(x => x.id === id); if (!f) return;
   routeSet(f, R => { const L0 = R.legs[+i]; if (!L0) return; if (d.k === 'type') { L0.type = t.value; const T = legT(t.value); if (t.value !== 'BOAT' && !T.ifr && L0.lvl > (T.oat ? 285 : 195)) L0.lvl = T.oat ? 145 : 115; if (T.ifr && L0.lvl < 0) L0.lvl = 100; }
     else if (d.k === 'agl') L0.agl = Math.max(100, Math.min(5000, parseInt(t.value) || 1000));
     else { const v = lvlParse(/^\d{2,3}$/.test(t.value.trim()) ? 'FL' + t.value.trim() : t.value); if (v != null) L0.lvl = v; } }); });
@@ -5232,7 +5232,7 @@ document.addEventListener('change', e => { const t = e.target, d = t.dataset || 
   else if (d.lof === 'q') { const q = Math.max(0, Math.min(16, parseInt(t.value) || 0)); if (q) lo.items[+d.loi][0] = q; else lo.items.splice(+d.loi, 1); }
   else lo[d.lof] = t.value;
   loSet(f, lo); loChanged(f); });
-document.addEventListener('input', e => { const id = e.target.dataset && e.target.dataset.fplq; if (!id || !S.t) return; const f = S.t.flights.find(x => x.id === id), r = document.getElementById('fplres-' + id); if (f && r) r.innerHTML = fplResHtml(f, e.target.value); });
+document.addEventListener('input', e => { const id = e.target.dataset && e.target.dataset.fplq; if (!id || !FT()) return; const f = FT().flights.find(x => x.id === id), r = document.getElementById('fplres-' + id); if (f && r) r.innerHTML = fplResHtml(f, e.target.value); });
 document.addEventListener('keydown', e => { if (e.key !== 'Enter' || !(e.target.dataset && e.target.dataset.fplq)) return; const b = document.querySelector(`#fplres-${e.target.dataset.fplq} [data-fpladd]`); if (b) { e.preventDefault(); b.click(); } });
 // copy to the clipboard: Clipboard API, else the old execCommand way (some browsers / pages refuse the API)
 function copyTxt(txt, ok) { const old = () => { try { const ta = document.createElement('textarea'); ta.value = txt; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-9999px;top:0'; document.body.appendChild(ta); ta.select(); const r = document.execCommand('copy'); ta.remove(); return r; } catch (e) { return false; } };

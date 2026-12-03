@@ -12,6 +12,14 @@ const r=await page.evaluate(async()=>{ const o={f:[]}; APP.S=APP.newScenario(); 
   APP.TAB='fpl'; APP.renderAll(); if(!/Piani generici per ruolo/.test(document.querySelector('#panel').textContent)) o.f.push('generic banner');
   { APP.S.fplSel='G-DCA'; APP.renderAll(); const i=document.querySelector('#panel input[data-genac="DCA"]'); if(!i) o.f.push('no aircraft field in the generic plan'); else { i.value='EF-2000 Typhoon'; i.dispatchEvent(new Event('change',{bubbles:true})); const g=APP.genFlights().find(f=>f.task==='DCA'); if(g.type!=='EF-2000 Typhoon'||!/EF2K|EUFI/.test(APP.fplBuild(g).out.f9||'')) o.f.push('generic aircraft change '+g.type+' '+APP.fplBuild(g).out.f9); } }
   const d=gf.find(f=>f.task==='DCA');
+  { // v1.42.3: the route tools of the panel work on the generic plans (paste button, point search, leg type, delete)
+    APP.S.fplSel='G-QRA'; APP.renderAll(); const q=APP.genFlights().find(f=>f.task==='QRA');
+    const ta=document.querySelector('#panel [data-fplpaste="G-QRA"]'), ok=document.querySelector('#panel [data-fplpasteok="G-QRA"]'); if(!ta||!ok) o.f.push('paste box missing');
+    else { ta.value='N0420F250 TAQ DCT CHI'; ok.click(); if(APP.fplBuild(q).out.f15!=='N0420F250 TAQ DCT CHI') o.f.push('paste button: '+APP.fplBuild(q).out.f15); }
+    const un=document.querySelector('#panel [data-fplundo="G-QRA"]'); if(un) un.click(); if(APP.fplBuild(q).pasted) o.f.push('undo button');
+    const si=document.querySelector('#panel [data-fplq="G-QRA"]'); if(!si) o.f.push('point search missing'); else { si.value='GIPUK'; si.dispatchEvent(new Event('input',{bubbles:true})); const ad=document.querySelector('#fplres-G-QRA [data-fpladd]'); if(!ad) o.f.push('no search result'); else { ad.click(); if(!APP.fplBuild(q).pts.some(x=>x.name==='GIPUK')) o.f.push('search add'); } }
+    const ls=document.querySelector('#panel select[data-rl^="G-QRA|"][data-k="type"]'); if(ls){ ls.value='IGAT'; ls.dispatchEvent(new Event('change',{bubbles:true})); if(!APP.fplBuild(q).legs.some(l=>l.type==='IGAT')) o.f.push('leg type change'); } else o.f.push('leg type select missing');
+    const dl=document.querySelector('#panel [data-rpdel^="G-QRA|"]'); if(dl){ const n=APP.fplBuild(q).pts.length; dl.click(); if(APP.fplBuild(q).pts.length!==n-1) o.f.push('delete point'); } else o.f.push('delete button missing'); }
   { // tabs and "Copia il piano" work on the generic plans
     APP.S.fplSel='G-AEW'; APP.renderAll(); const tb=document.querySelector('#panel [data-fplsel="G-DCA"]'); if(!tb) o.f.push('no tab for DCA 1'); else { tb.click(); if(APP.fplSelF().id!=='G-DCA') o.f.push('tab click does not select the generic plan'); }
     let copied=null; const w=navigator.clipboard&&navigator.clipboard.writeText; try { Object.defineProperty(navigator,'clipboard',{value:{writeText:x=>{copied=x;return Promise.resolve();}},configurable:true}); } catch(e){}
