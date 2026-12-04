@@ -17,7 +17,7 @@ if(!info.gci) fail.push('no GCI material');
 if(!info.ctl.length||info.ctl.some(r=>!/CONTROL/.test(r[1]))) fail.push('type of control '+JSON.stringify(info.ctl));
 if(info.tasks.includes('QRA')&&!info.ctl.some(r=>/QRA/.test(r[0])&&r[1]==='CLOSE CONTROL'&&/TALLY \/ JUDY/.test(r[2]))) fail.push('QRA not close control');
 if(info.tasks.includes('DCA')&&!info.ctl.some(r=>/LOOSE CONTROL/.test(r[1]))) fail.push('CAP not loose control');
-if(info.pos.length!==info.c2||info.pos.some(r=>!r[2])) fail.push('positions '+JSON.stringify(info.pos));
+if(info.pos.length!==info.c2||info.pos.some(r=>!r[2])) fail.push('positions '+JSON.stringify(info.pos)); if(!info.pos.every(r=>['-','Assigned','Airborne C2 (aircrew)'].includes(r[4]))) fail.push('staffed column '+JSON.stringify(info.pos.map(r=>r[4])));
 if(info.pos.some(r=>/LIRO_CRC/.test(r[0]))&&info.pos.some(r=>/LIVK_CRC/.test(r[0]))&&info.c2<3) fail.push('hard-coded positions');
 // PDF of every deck through the real button / export path
 const dl=async(fn,name)=>{ const [d]=await Promise.all([page.waitForEvent('download',{timeout:120000}),page.evaluate(fn)]); await d.saveAs(name); return name; };

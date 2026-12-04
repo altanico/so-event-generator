@@ -28,7 +28,7 @@ if(r.spinOff.length!==1||!/NOT REQUIRED/.test(r.spinOff[0])) fail.push('auth off
 await page.evaluate(()=>{ APP.TAB='export'; APP.renderAll(); });
 const [dg]=await Promise.all([page.waitForEvent('download',{timeout:90000}),page.evaluate(()=>APP.exportGciPack(null,'pdf'))]); await dg.saveAs('b22_gci.pdf');
 const txt=execSync('pdftotext b22_gci.pdf -').toString();
-if(/Authentication table/i.test(txt)||/(?:[A-Z] ){20,}[A-Z]/.test(txt)) fail.push('letter table still in the GCI pack');
+if(/Authentication table/i.test(txt)||/(?:[A-Z] ){20,}[A-Z]/.test(txt)) fail.push('letter table still in the GCI pack'); if(/Position\s+1\s/.test(txt)) fail.push('RAMROD position row still there');
 if(!txt.includes('RAMROD '+w)||!txt.includes('AUTHENTICATE '+r.auth.authEx[0])) fail.push('GCI pack without RAMROD'); if(/SARNEG/.test(txt)) fail.push('SARNEG in the AEW/ID GCI pack by default'); if(/GCI1|GCI2/.test(txt)) fail.push('GCI1/GCI2 named in the pack');
 await page.evaluate(()=>APP.renderAll()); if(!(await page.$('[data-gauth="sarneg"]'))) fail.push('no SARNEG checkbox'); else await page.click('[data-gauth="sarneg"]');
 const ga=await page.evaluate(()=>APP.gciAuth()); if(!ga.sarneg) fail.push('checkbox not saved');
@@ -37,7 +37,7 @@ const t3=execSync('pdftotext b22_gci_sar.pdf -').toString(); const sw=await page
 await page.evaluate(()=>{ APP.gciAuth().sarneg=false; });
 const pub=await page.evaluate(()=>JSON.stringify(APP.buildPayload(true))); if(pub.includes(w)||(sw&&pub.includes(sw))||/authentication table/i.test(pub)) fail.push('auth words in public data');
 const [dj]=await Promise.all([page.waitForEvent('download',{timeout:90000}),page.evaluate(()=>APP.exportJtacPack('ALL'))]); await dj.saveAs('b22_jtac.pdf'); const jt=execSync('pdftotext b22_jtac.pdf -').toString().replace(/\s+/g,' ');
-if(!jt.includes('RAMROD '+w)||/SARNEG/.test(jt)||/Authentication table/i.test(jt)||!jt.includes('ABORT CODE '+r.auth.abortEx[0])||!/middle letter/.test(jt)) fail.push('JTAC pack authentication');
+if(/Position\s+1/.test(jt)) fail.push('RAMROD position row in the JTAC pack'); if(!jt.includes('RAMROD '+w)||/SARNEG/.test(jt)||/Authentication table/i.test(jt)||!jt.includes('ABORT CODE '+r.auth.abortEx[0])||!/middle letter/.test(jt)) fail.push('JTAC pack authentication');
 // events saved with v1.46 (letter table) or v1.47 (digit RAMROD, SARNEG) are converted when opened / exported
 await page.evaluate(()=>{ const t=APP.S.t; t.auth={on:true,ramrod:'SPEARMINTY',sarneg:'CAMBRIDGES',table:{lines:['ABCDEFGHIJKLMNOPQRSTUVWXYZ']},authEx:['6-0','AD'],examples:[['12','XX']]}; if(t.gci) t.gci.auth={lines:['ABC']}; t.spins=t.spins.map(x=>/^Authentication: /.test(x)?'Authentication: REQUIRED. Authentication table given at the briefing.':x); APP.S.meta.ramrod='SPEARMINTY'; APP.S.cas.jtacs[0].tasks[0].abort='ABORT CODE AD (60)'; });
 const [dg2]=await Promise.all([page.waitForEvent('download',{timeout:90000}),page.evaluate(()=>APP.exportGciPack(null,'pdf'))]); await dg2.saveAs('b22_gci_old.pdf'); const t2=execSync('pdftotext b22_gci_old.pdf -').toString();

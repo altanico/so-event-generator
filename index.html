@@ -1470,7 +1470,7 @@ function gcaApply(t) { if (!t || !t.flights) return;
     t.serials.push({ id: 'S' + (t.serials.length + 1), kind: 'GCA', title: `Recovery ${b} – GCA talk-down (PAR / SRA)`, flights: fs.map(f => f.id),
       text: `${fs.map(f => `${f.cs} (${GCA_MODE[gcaMode(f)][1]})`).join(', ')}: at the end of the mission contact ${c.app.cs || b + '_APP (TBC)'}${c.app.freq ? ' ' + c.app.freq : ''} for the approach and the vectors to final, then ${c.gca.cs} ${gf} for the final talk-down to minima. ${c.twr ? `Landing clearance from ${c.twr.cs}${c.twr.freq ? ' ' + c.twr.freq : ''} as instructed by the GCA.` : 'No TWR: the APP issues the landing information.'} The GCA only gives the final approach: approach control stays with the APP.`,
       success: 'Approach flown on the GCA instructions to minima; heading and glide path corrections followed; landing or low approach as briefed.' });
-    t.c2.push({ key: 'GCA', role: `GCA – PAR / SRA final talk-down ${b} (complementary to the APP)`, cs: c.gca.cs, freq: gf, fixed: !!c.gca.freq, real: true, controller: ctl.get(c.gca.cs) || '— not staffed —' }); });
+    t.c2.push({ key: 'GCA', role: `GCA – PAR / SRA final talk-down ${b} (complementary to the APP)`, cs: c.gca.cs, freq: gf, fixed: !!c.gca.freq, real: true, controller: ctl.get(c.gca.cs) || NOSTAFF }); });
   const tl = t.timeline, last = tl.length ? timeKey(tl[tl.length - 1][0]) : 90, k = last - 10;
   tl.splice(Math.max(0, tl.length - 1), 0, [`H${k >= 0 ? '+' : ''}${k}`, `Recovery – PAR / SRA approaches with the GCA (APP → GCA final → TWR)`]);
   t.spins.push(`Recovery (GCA): every flight ends with a ${[...new Set(t.flights.filter(f => f.rec).map(f => GCA_MODE[gcaMode(f)][1]))].join(' / ')} approach – ${Object.keys(byB).map(b => `${b}: ${recChain(b).txt}`).join('; ')}. The flight plan does not change.`); }
@@ -1787,7 +1787,7 @@ function buildC2(flights, assigned) {
   for (const r of out) if (!r.controller && ctrls.length) { const c = ctrls.shift(); r.controller = c.name || (c.vid ? 'VID ' + c.vid : 'ATC'); }
   const aew = flights.find(f => f.task === 'AEW'), gci = out.find(r => r.key === 'GCI');
   if (aew && gci && !gci.controller) gci.controller = `${aew.cs} aircrew (airborne C2)`;
-  return out.map(r => ({ ...r, controller: r.controller || '— not staffed —' }));
+  return out.map(r => ({ ...r, controller: r.controller || NOSTAFF }));
 }
 function buildTextsSober(flights, assigned, el) {
   const P = PROF(), uniq = a => [...new Set(a)];
@@ -2084,7 +2084,7 @@ function applyCAS(t) { // after tailoring: assign flights, CP/IP as control meas
 function syncCasC2(t) {
   if (!t || !S.cas) return;
   const base = t.c2.filter(r => r.key !== 'JTAC');
-  const rows = S.cas.jtacs.map((J, i) => ({ key: 'JTAC', cas: 1, role: `JTAC – CAS sector ${i + 1}`, cs: J.cs, freq: J.freq || 'TBD', controller: J.controller || '— not staffed —' }));
+  const rows = S.cas.jtacs.map((J, i) => ({ key: 'JTAC', cas: 1, role: `JTAC – CAS sector ${i + 1}`, cs: J.cs, freq: J.freq || 'TBD', controller: J.controller || NOSTAFF }));
   const k = Math.min(1, base.length); t.c2 = [...base.slice(0, k), ...rows, ...base.slice(k)];
 }
 
@@ -3215,7 +3215,7 @@ function aarAsgHtml(t) { const tks = t.flights.filter(f => f.task === 'AAR' || f
   ${(t.aarWarn || []).map(x => `<div class="warn" style="font-size:12px">${esc(x)}</div>`).join('')}`; }
 function applyAAR(t) {
   if (!t) return; const tks = t.flights.filter(f => f.task === 'AAR' || f.task === 'HAAR'); if (!tks.length) { t.aar = null; return; }
-  const gciOn = t.c2.find(c => ['GCI', 'AEW'].includes(c.key) && c.controller && !/not staffed/.test(c.controller)), ctl = gciOn ? `${gciOn.cs} PRI ${gciOn.freq}` : '';
+  const gciOn = t.c2.find(c => ['GCI', 'AEW'].includes(c.key) && !isOpenCtl(c.controller)), ctl = gciOn ? `${gciOn.cs} PRI ${gciOn.freq}` : '';
   const w = tl(), warn = t.aarWarn = []; aarBalance(t, tks, w);
   const trkKey = tk => { const a = t.airspace.find(x => x.type === 'TRACK' && x.flight === tk.id); return a ? a.trk || a.cor || a.name : 'X:' + tk.id; }, groups = {}; tks.forEach(tk => (groups[trkKey(tk)] = groups[trkKey(tk)] || []).push(tk.id));
   const perTrack = {}, cards = tks.map((tk, i) => { const haar = tk.task === 'HAAR', rs = t.flights.filter(f => f.tanker === tk.id && ['RECEIVER', 'HAARRCV'].includes(f.task));
@@ -4193,6 +4193,8 @@ function renderExport() {
    ===================================================================== */
 let LOOPEN = ''; // flight whose loadout editor is open
 // military fixes of MIL.fix with the aerodrome prefix (PA-BRAVO, PI-RULFE): in the flight plan only the name after the dash (staff 4 Dec)
+// a C2 position without a controller is shown as a plain dash (staff 4 Dec); '— not staffed —' of older events still counts as open
+const NOSTAFF = '-', isOpenCtl = c => !c || /not staffed/.test(c) || String(c).trim() === '-' || String(c).trim() === '—';
 const milName = id => String(id || '').replace(/^[^-]*-/, '');
 let NAV = null, NAVG = null, NAVL = null; // navigation database (data/navdb.json), airway graph, map layer
 async function navInit() { try { const r = await fetch('data/navdb.json', { cache: 'no-cache' }); if (!r.ok) return; const j = await r.json();
@@ -4770,7 +4772,7 @@ function calC2(t) { const c = CAL(), ks = calChk(); if (!c.ad || !ap(c.ad)) retu
   t.c2 = (t.c2 || []).filter(r => r.key !== 'CAL' || r.rte);
   [[app, `APP ${c.ad} (flight check)`], [twr, `TWR ${c.ad} (flight check)`], ...(ks.includes('CPAR') ? [[gca.known ? gca : null, `GCA / PAR ${c.ad} (PAR check)`]] : [])].forEach(([o, role]) => { if (!o || !o.cs) return;
     const r = t.c2.find(x => x.cs === o.cs); if (r) { if (r.key !== 'CAL') { r.rte = r.key; r.key = 'CAL'; r.role = role; } return; }
-    t.c2.push({ key: 'CAL', role, cs: o.cs, freq: o.freq || 'TBC', fixed: true, real: true, controller: '— not staffed —' }); }); }
+    t.c2.push({ key: 'CAL', role, cs: o.cs, freq: o.freq || 'TBC', fixed: true, real: true, controller: NOSTAFF }); }); }
 function calApply(t) { const F = FREE(), c = CAL(), ks = calChk(), f = t.flights[0]; if (!f || !c.ad || !ap(c.ad)) return; const A = ap(c.ad), N = (p, b, nm) => dest(p, b, nm * NMK);
   const rwy = parseInt(c.rwy, 10), crs = rwy >= 1 && rwy <= 36 ? rwy * 10 : null, mv = +casCfg().magvar || 0, inb = crs != null ? (crs + mv + 360) % 360 : null; // runway → true course of the final
   t.serials = (t.serials || []).filter(r => r.kind !== 'NAVI'); t.airspace = t.airspace.filter(a => !(a.type === 'ROUTE' && a.flight === f.id)); t.objectives = t.objectives || []; t.cal = { ad: c.ad, checks: [] };
@@ -4909,7 +4911,7 @@ function routeUnits(f) { const legs = routeLegs(f), out = [], add = (cs, freq, r
 // simple missions: the frequency list follows the routes of the flights (replaces the base-centred APP / TWR / CTR rows)
 function freeC2Sync() { if (!S || !S.t || !isFree()) return; const t = S.t, old = new Map((t.c2 || []).map(r => [r.cs, r.controller]));
   const keep = (t.c2 || []).filter(r => !(r.real && ['APP', 'TWR', 'TWR2', 'CTR', 'RTE'].includes(r.key)) && !r.rte), rows = [];
-  t.flights.forEach(f => { try { routeUnits(f).forEach(u => { if (!rows.some(r => r.cs === u.cs) && !keep.some(r => r.cs === u.cs)) rows.push({ key: 'RTE', kind: u.kind, role: u.role, cs: u.cs, freq: u.freq, fixed: true, real: true, controller: old.get(u.cs) || '— not staffed —' }); }); } catch (e) { } });
+  t.flights.forEach(f => { try { routeUnits(f).forEach(u => { if (!rows.some(r => r.cs === u.cs) && !keep.some(r => r.cs === u.cs)) rows.push({ key: 'RTE', kind: u.kind, role: u.role, cs: u.cs, freq: u.freq, fixed: true, real: true, controller: old.get(u.cs) || NOSTAFF }); }); } catch (e) { } });
   t.c2 = [...rows, ...keep]; if (FREE().mis === 'CALIB') calC2(t); }
 // area time windows along the route (minutes from take-off)
 function routeWins(legs, zs) { zs = zs || RES().filter(z => z.poly); const w = {}; (legs || []).forEach(L => zs.forEach(z => { if (pip(L.a, z.poly) || pip(L.b, z.poly)) { const o = w[z.id] || [L.t0, L.t1]; w[z.id] = [Math.min(o[0], L.t0), Math.max(o[1], L.t1)]; } })); return w; }
@@ -5938,8 +5940,8 @@ async function deckBrief() {
   { const cl = capList().filter(a => a.cap); if (cl.length) { s = slideT(p, 'CAP', 'The anchor is the holding fix · inbound track °M · leg · turns'); table(s, ['CAP', 'Type', 'Fix (anchor)', 'Inbound / leg / turn', 'Levels', 'Flight'], cl.map(a => capRow(a).map(x => typeof x === 'object' ? { text: x.t, options: { bold: true } } : x)), { colW: [1.3, 0.9, 2.7, 1.8, 1.2, 1.1] }); } }
   // C2 & comms
   s = slideT(p, 'C2 & communications plan', 'Frequencies assigned according to mission type and available controllers');
-  const stat = c => /aircrew/.test(c.controller) ? 'Airborne C2' : /not staffed/.test(c.controller) || !c.controller ? 'Open' : 'Assigned';
-  table(s, ['Role', 'Callsign', WITH_NAMES ? 'Controller' : 'Status', 'Frequency'], t.c2.map(c => [c.role, { text: c.cs, options: { bold: true } }, WITH_NAMES ? (c.controller || '—') : stat(c), c.freq]).concat(t.flights.map(f => [`Flight – ${ROLES[f.task] || f.task}`, f.cs, '—', f.freq || 'TBD'])).slice(0, 12), { colW: [3.6, 1.6, 2.6, 1.2] });
+  const stat = c => /aircrew/.test(c.controller || '') ? 'Airborne C2' : isOpenCtl(c.controller) ? NOSTAFF : 'Assigned';
+  table(s, ['Role', 'Callsign', WITH_NAMES ? 'Controller' : 'Status', 'Frequency'], t.c2.map(c => [c.role, { text: c.cs, options: { bold: true } }, WITH_NAMES ? (isOpenCtl(c.controller) ? NOSTAFF : c.controller) : stat(c), c.freq]).concat(t.flights.map(f => [`Flight – ${ROLES[f.task] || f.task}`, f.cs, '—', f.freq || 'TBD'])).slice(0, 12), { colW: [3.6, 1.6, 2.6, 1.2] });
   // ROE / SPINS
   s = slideT(p, PROF().sober ? 'Exercise rules & SPINS' : 'Rules of engagement & SPINS');
   card(s, 0.5, 1.2, 4.4, 3.9, PROF().sober ? 'Rules' : 'ROE', null, PROF().sober ? K.BLUE : K.RED);
@@ -5987,7 +5989,7 @@ function deckFlow(p) { const X = 0.5, WD = 9, TOP = 1.22, BOT = 5.08; let s = nu
     table(cols, rows, o = {}) { const fs = sz(o, 9.5), cw = cols.map(c => c.w * WD);
       const rh = r => Math.max(0.25, ...r.map((c, i) => H([txt(c)], (cw[i] || 1) - 0.16, fs, { gap: 0 }) + 0.1)), hdrH = rh(cols.map(c => c.h));
       let chunk = [], ch = 0;
-      const flush = () => { if (!chunk.length) return;
+      const flush = () => { if (!chunk.length && rows.length) return; /* a header-only table (RAMROD word) is drawn too */
         const hdr = cols.map(c => ({ text: c.h, options: { bold: true, color: 'FFFFFF', fill: { color: K.BLUE } } }));
         const body = chunk.map((r, i) => r.map(c => ({ text: txt(c), options: { bold: !!(c && typeof c === 'object' && c.bold), fill: { color: i % 2 ? K.PANEL : K.BG } } })));
         s.addTable([hdr, ...body], { x: X, y, w: WD, colW: cw, fontFace: FONT, fontSize: fs, color: K.TEXT, border: { type: 'solid', pt: 0.5, color: K.LINE }, margin: [3, 5, 3, 5], valign: 'top' });
@@ -5997,7 +5999,7 @@ function deckFlow(p) { const X = 0.5, WD = 9, TOP = 1.22, BOT = 5.08; let s = nu
       flush(); } };
 }
 // GCI pack positions: only the C2 rows of this event (staff 4 Dec), frequency never invented (TBC)
-function gciPositions(t) { const st = c => /aircrew/.test(c.controller || '') ? 'Airborne C2 (aircrew)' : /not staffed/.test(c.controller || '') || !c.controller ? '— not staffed —' : 'Assigned';
+function gciPositions(t) { const st = c => /aircrew/.test(c.controller || '') ? 'Airborne C2 (aircrew)' : isOpenCtl(c.controller) ? NOSTAFF : 'Assigned';
   return (t.c2 || []).map(c => { const m = /\(([A-Z0-9]+_[A-Z0-9_]+)\)/.exec(c.role || ''); return [{ t: m ? m[1] : (c.cs || ''), bold: true }, c.cs || '', c.freq || 'TBC', (c.role || '').replace(/\s*\([A-Z0-9_]+\)\s*$/, ''), st(c)]; }); }
 // type of control worked out from the mission, flight by flight (Manuale Guidacaccia v5 p. 16-17; staff 4 Dec: no legend)
 function gciControl(t) { const fls = (t.flights && t.flights.length ? t.flights : ((genT() || {}).flights || [])), c2 = t.c2 || [];
@@ -6219,7 +6221,7 @@ const GLOSSARY = {
 };
 function authPdf(a, h6, table, para, opt) { /* only what the mission needs (staff 4 Dec): RAMROD (GCI2), CAS abort code, SARNEG only if chosen */
   opt = opt || {}; para('Authentication REQUIRED. Given at the briefing, never passed on a public channel.', { size: 8 });
-  if (opt.ramrod !== false) { h6(`RAMROD ${a.ramrod}`); const L = a.ramrod.split(''); table([{ h: 'Letter', w: .12 }, ...L.map(c => ({ h: c, w: .88 / L.length }))], [[{ t: 'Position', bold: true }, ...L.map((c, k) => String(k + 1))]], { size: 8 });
+  if (opt.ramrod !== false) { h6(`RAMROD ${a.ramrod}`); const L = a.ramrod.split(''); table(L.map(c => ({ h: c, w: 1 / L.length })), [], { size: 9 }); /* the word only, no position row (staff 4 Dec) */
     para(`How to use it: the station that authenticates picks three consecutive letters of the RAMROD and gives the 1st and the 3rd; the other station answers with the letter between them, then authenticates back. Example: "AUTHENTICATE ${a.authEx[0]}" – "COME BACK ${a.authEx[1]}, AUTHENTICATE …".`, { size: 8 }); }
   if (opt.abort) para(`CAS abort code: at check-in the pilot picks three consecutive letters of the RAMROD and gives the 1st and the 3rd as abort code ("ABORT CODE ${a.abortEx[0]}"); the JTAC / FAC(A) reads them back without saying the middle letter. The middle letter (${a.abortEx[1]}) is said only with the ABORT, as authentication ("ABORT ABORT ABORT, ${a.abortEx[1]}").`, { size: 8 });
   if (opt.sarneg) { const w = sarnegN(), ex = String(1000 + Math.floor(Math.random() * 9000)); h6(`SARNEG ${w}`); table([{ h: 'Digit', w: .1 }, ...Array.from({ length: 10 }, (_, k) => ({ h: String(k), w: .09 }))], [[{ t: 'Letter', bold: true }, ...w.split('')]], { size: 8 });
@@ -6458,7 +6460,7 @@ async function buildMasterplanPdf(tocPages, assets, mapPng, jsel) {
       ['TEN SECONDS', 'Laser on in about ten seconds'], ['LASER ON', 'Start designation'], ['SPOT', 'Aircraft has the laser spot'], ['CEASE LASER', 'Stop designation'], ['SPARKLE / SNAKE / STEADY', 'IR pointer marking calls (night)'], ['VISUAL / TALLY / CONTACT', 'Friendly in sight / target in sight / reference in sight']];
     for (const J of jsel.jtacs) {
       newPage(); h1(`JTAC ${J.cs}`);
-      para(`CAS sector ${J.id.slice(1)} · frequency ${J.freq || 'TBD'} · controller ${J.controller || 'not staffed'} · JTAC laser code ${J.laser} · AA threat ${J.threat.toLowerCase()} · holding ${J.hold === 'WHEEL' ? 'wheel' : J.hold === 'FIGURE8' ? 'figure eight' : 'racetrack'}${casNorm(J).ref === 'KEYHOLE' ? ' on the keyhole' : ''}${(J.tasks.find(T => T.above) || {}).above ? ` (blocks above the ${J.tasks.find(T => T.above).above} threat)` : ''}${J.night ? ' · night (IR)' : ''}.`);
+      para(`CAS sector ${J.id.slice(1)} · frequency ${J.freq || 'TBD'} · controller ${isOpenCtl(J.controller) ? NOSTAFF : J.controller} · JTAC laser code ${J.laser} · AA threat ${J.threat.toLowerCase()} · holding ${J.hold === 'WHEEL' ? 'wheel' : J.hold === 'FIGURE8' ? 'figure eight' : 'racetrack'}${casNorm(J).ref === 'KEYHOLE' ? ' on the keyhole' : ''}${(J.tasks.find(T => T.above) || {}).above ? ` (blocks above the ${J.tasks.find(T => T.above).above} threat)` : ''}${J.night ? ' · night (IR)' : ''}.`);
       para(`ECHO point ${casLoc(J.echo)} · JTAC position ${casLoc(J.jtacPos)} · line 6 format: ${CAS_FMT_LBL[casCfg().fmt]} · magnetic variation ${casCfg().magvar}° E.`);
       const png = jsel.maps[J.id]; if (png) { try { const img = await pdf.embedPng(png); const w = CW, h = w * img.height / img.width; ensure(h + 8); page.drawImage(img, { x: ML, y: PH - y - h, width: w, height: h }); y += h + 8; } catch (e) { } }
       h6('Control points and initial points'); table([{ h: 'Name', w: .22 }, { h: 'Type', w: .18 }, { h: 'Location', w: .6 }], [...J.cps.map(c => [{ t: c.name, bold: true }, 'Control point', `${casLoc(c.pos)}   ${fmtLL(c.pos)}${pubCor(c)}`]), ...J.ips.map(c => [{ t: c.name, bold: true }, c.heli ? 'Battle position' : 'Initial point', `${casLoc(c.pos)}   ${fmtLL(c.pos)}${pubCor(c)}`])], { size: 7.5 });
@@ -6875,7 +6877,7 @@ function buildPayload(includeBrief) {
   sc.roster = { pilots: (sc.roster.pilots || []).map(p => ({ id: p.id, typeRaw: p.typeRaw })), controllers: (sc.roster.controllers || []).map(c => ({ id: c.id, pref: c.pref })) };
   sc.cas = casPublic(sc.cas); sc.pr = prPublic(sc.pr); sc.sar = sarPublic(sc.sar); sc.aib = aibPublic(sc.aib);
   if (sc.meta) { delete sc.meta.ramrod; delete sc.meta.sarneg; delete sc.meta.auth; } // authentication material never goes public
-  if (sc.t) { delete sc.t.auth; if (sc.t.gci) delete sc.t.gci.auth; sc.t.spins = (sc.t.spins || []).map(x => /^Authentication: REQUIRED/.test(x) ? 'Authentication: REQUIRED (RAMROD given at the briefing).' : x); delete sc.t.cas; sc.t.warnings = []; sc.t.flights.forEach(f => f.pilots = []); sc.t.c2.forEach(c => { c.controller = /aircrew/.test(c.controller) ? 'Airborne C2' : /not staffed/.test(c.controller) ? 'Open' : 'Assigned'; }); }
+  if (sc.t) { delete sc.t.auth; if (sc.t.gci) delete sc.t.gci.auth; sc.t.spins = (sc.t.spins || []).map(x => /^Authentication: REQUIRED/.test(x) ? 'Authentication: REQUIRED (RAMROD given at the briefing).' : x); delete sc.t.cas; sc.t.warnings = []; sc.t.flights.forEach(f => f.pilots = []); sc.t.c2.forEach(c => { c.controller = /aircrew/.test(c.controller || '') ? 'Airborne C2' : isOpenCtl(c.controller) ? NOSTAFF : 'Assigned'; }); }
   if (sc.asp) sc.asp = { source: sc.asp.source, loaded: sc.asp.loaded, zones: RES(), freqs: [], bullseyes: bulSel(), tracks: [...pubTracks('AEW'), ...pubTracks('AAR')] }; // only the reserved areas, the event bullseye and the tracks the event uses
   if (includeBrief && S.t) { try { sc.fplTxt = fplAll().map(({ f, p }) => ({ cs: f.generic ? `${f.cs} (callsign TBD)` : f.cs, size: f.size, type: f.type, txt: fplDocTxt(p) })); sc.fplFmt = fplStore().icao ? 'ICAO' : 'IT'; } catch (e) { } }
   if (!includeBrief) sc.t = null;
@@ -7067,7 +7069,7 @@ function evStrip(src) { const x = JSON.parse(JSON.stringify(src)), names = evPeo
   x.roster = { pilots: [], controllers: [] }; delete x.savedBy; delete x.revs; delete x.positions;
   const walk = o => { if (Array.isArray(o)) return o.map(walk); if (o && typeof o === 'object') { for (const k of Object.keys(o)) {
       if (k === 'pilots' && Array.isArray(o[k])) o[k] = o[k].map(() => 'TBD');
-      else if (['controller', 'ctl', 'person', 'name_', 'vid'].includes(k) && typeof o[k] === 'string') o[k] = k === 'controller' ? '— not staffed —' : '';
+      else if (['controller', 'ctl', 'person', 'name_', 'vid'].includes(k) && typeof o[k] === 'string') o[k] = k === 'controller' ? NOSTAFF : '';
       else o[k] = walk(o[k]); } return o; }
     if (typeof o === 'string' && re) { const v = o.replace(re, '').replace(/\s{2,}/g, ' ').trim(); return v === o.trim() ? o : (v || 'TBD'); } return o; };
   return walk(x); }
