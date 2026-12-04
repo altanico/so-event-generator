@@ -2,7 +2,7 @@
 
 ## Next build
 
-(empty)
+- [ ] **Military fixes with a prefix (MIL.fix): PA-BRAVO = BRAVO** (staff 4 Dec: "tutto quello che c'è prima del trattino va ignorato, compreso il trattino"). Points of `data/mil_fix.json` (from MIL.fix) whose id is `XX-NAME` (PA-BRAVO, PI-RULFE, …) are written in the flight plan as `NAME` (BRAVO, RULFE), IFR and VFR legs alike, never as coordinates; same name in the leg list / kneeboard / briefing texts that quote the plan. The map label can keep the full id. Paste: `BRAVO` in a pasted field 15 is matched to the nearest `XX-BRAVO` when no other point has that name nearby. Test.
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
