@@ -2,7 +2,14 @@
 
 ## Next build
 
-(empty)
+- [ ] **VFR flight plans as the real Italian military ones** (staff 4 Dec: "non considerare quella regola per i voli VFR" + real plan pasted:
+  `(FPL-GRAPP02-VO -01AMX/M-ULVIT/C -LIPS0955 -N0420F195 GATE EST SPRESIANO LIR49A LIR49B LIR49C LIR49D LIR49E LIR49E AMC LIR49F LIR49F AMC GATE EST TREVISO -LIPH0100 LIPA LIPL -OPR/ITAF OPAREA/LIR49ABCDEF LIR49EF AMC HR FM 1000 TO 1050 RMK/FULL CAL SIGN IS GRAPPA02 DOF/170207)`).
+  - **VFR legs (VOAT / VGAT)**: no 2–5 character rule – points written by their name as published, also with spaces (e.g. `GATE EST SPRESIANO`), never replaced by coordinates when the point has a name; coordinates only for points without a name. IFR legs unchanged.
+  - **No DCT on VFR plans** by default (as in the real plan); "Rotta senza DCT" stays for the others.
+  - **Work areas in field 15 one by one** (`LIR49A LIR49B … LIR49F`), not one point for all; on the map each area is its own route point (centre), in the order flown.
+  - **Field 18**: `OPAREA/` with the areas written together (`LIR49ABCDEF`) + `HR FM hhmm TO hhmm` (time window of the work).
+  - **Paste**: read this format – AFTN header lines (ZCZC … NNNN) ignored, names with spaces matched against the navigation data / VFR points (longest match), `AMC` after an area kept, areas written together read as their parts.
+  - Open points asked to the staff: when `AMC` is written after an area; gate names (our data says `GATE EAST`, the real plan `GATE EST SPRESIANO`); `OPR/ITAF` in field 18 or not. Test.
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
