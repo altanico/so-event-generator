@@ -2,11 +2,7 @@
 
 ## Next build
 
-- [ ] **Flight plan: OAT areas also by hand** (staff 4 Dec, "ok" to the proposal): today the area point is added only automatically from the flight's work area (`routeAreaSync`).
-  - **Point search**: "Cerca un punto" also finds the Italian reserved areas (AIP identifier, e.g. LIR21AB / R21 → LI-R21A, LI-R21B) for OAT legs; the area is inserted where the user puts it (at its centre, same purple label, written in field 15 + OPAREA/ in field 18). An area added by hand can be deleted and moved like any point; the automatic one is not added twice.
-  - **Pasted plans**: an area identifier in the pasted field 15 (e.g. `AGOMO DCT LIR21AB DCT CHI`) is recognised as the area point in that position, not reported as unknown; the automatic insertion does not add it again.
-  - Only OAT and only Italian areas (as today). Test.
-- [ ] **"Rotta senza DCT" also for pasted plans** (staff 4 Dec: "se ho un piano incollato, posso togliere i DCT con la flag? al momento mi par di no" – right: v1.49 hides the checkbox when the plan is pasted). Show it for pasted plans too: on, the DCT tokens are removed from the pasted field 15 when the plan is shown / copied / exported (the pasted text is kept, so switching it off gives the DCT back); airways and every other token unchanged. Test.
+(empty)
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
@@ -49,6 +45,15 @@ Waiting for the data: the staff looks for the list of the Italian HEMS bases and
   - Route editor in the flight plan card: a list of the route points (symbol, name, type, coordinates, airway to the next point) with ▲ ▼ ✕ per row and a search box "Aggiungi punto" (type RIS… -> RISOM, VRP code / name, coordinates 4530N01230E); map and list stay in sync. On the map: click a navigation point -> popup "Aggiungi alla rotta" / "Sostituisci il punto n"; drag and insert on a leg stay; the route text (field 15) rebuilt from the list.
   - Symbols: ICAO Annex 4 standard (staff 21 Nov: no AIP GEN 2.3 legend needed).
   - Done as: map button "🧭 Navigazione ▾" opens the panel (master switch, 12 switches with their symbol: VOR / VOR-DME, VORTAC, TACAN / DME, NDB, en-route fixes, terminal fixes (off by default), FRA points, VRP, military points, military gates, lower airways, point names), counter of visible points / points appearing on zoom; choice saved in S.navL. ICAO Annex 4 SVG symbols (L.divIcon), names as labels from zoom 8 (navaids) / 9; tooltip with type, frequency, coordinates. With a flight plan open, click on a point -> popup "Aggiungi alla rotta di <cs>" (before the arrival point) or "Sostituisci il punto n". Route editor in the card: table of the points (symbol, name, type, coordinates, via) with ▲ ▼ ✕, search box "Aggiungi punto" (ident prefix, VRP / gate name, coordinates 4530N01230E / 453012N0123045E / 45.5 12.3; Enter adds the first result) and "Posizione". PDF / slide maps do not draw navigation points, so nothing to change there.
+
+## v1.50 build (4 Dec 2026) – done
+
+- [x] **Flight plan: OAT areas also by hand** (staff 4 Dec, "ok" to the proposal): today the area point is added only automatically from the flight's work area (`routeAreaSync`).
+  - **Point search**: "Cerca un punto" also finds the Italian reserved areas (AIP identifier, e.g. LIR21AB / R21 → LI-R21A, LI-R21B) for OAT legs; the area is inserted where the user puts it (at its centre, same purple label, written in field 15 + OPAREA/ in field 18). An area added by hand can be deleted and moved like any point; the automatic one is not added twice.
+  - **Pasted plans**: an area identifier in the pasted field 15 (e.g. `AGOMO DCT LIR21AB DCT CHI`) is recognised as the area point in that position, not reported as unknown; the automatic insertion does not add it again.
+  - Only OAT and only Italian areas (as today). Test.
+- [x] **"Rotta senza DCT" also for pasted plans** (staff 4 Dec: "se ho un piano incollato, posso togliere i DCT con la flag? al momento mi par di no" – right: v1.49 hides the checkbox when the plan is pasted). Show it for pasted plans too: on, the DCT tokens are removed from the pasted field 15 when the plan is shown / copied / exported (the pasted text is kept, so switching it off gives the DCT back); airways and every other token unchanged. Test.
+- Done as: `areaSearch()` – the point search offers the Italian areas (▦ LIR21AB; by identifier, also "R21"), added at the centre as a manual area point (`man: true`: deletable, movable in the order, not removed by the automatic sync, not added twice); `f15Route()` reads an area identifier of a pasted field 15 as the area point in that position (no "unknown point" warning); no automatic area point on pasted plans. "Rotta senza DCT" shown also on pasted plans: the DCT tokens are filtered from the field 15 output (`M.noDct`), the pasted text is kept. `drawMap()` returns when no event is open. Test: fplarea.js extended.
 
 ## v1.49 build (4 Dec 2026) – done
 

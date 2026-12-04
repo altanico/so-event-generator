@@ -29,6 +29,23 @@ fail.push(...(r.f||[])); console.log(JSON.stringify({aid:r.aid,pts:r.pts,f15:r.f
 await page.evaluate(id=>{ APP.TAB='fpl'; APP.S.fplSel=id; APP.renderAll(); }, r.fid);
 const cb=await page.$(`[data-fplnodct="${r.fid}"]`); if(!cb) fail.push('no "Rotta senza DCT" checkbox'); else { await page.click(`[data-fplnodct="${r.fid}"]`); await page.waitForTimeout(200);
   const t=await page.evaluate(id=>document.querySelector(`[data-fpltxt="${id}"]`).textContent, r.fid); if(/\bDCT\b/.test(t)) fail.push('checkbox: DCT still in the plan'); }
+// v1.50: pasted plan with the area in field 15, "Rotta senza DCT" on a pasted plan, area from the point search
+const ps=await page.evaluate(id=>{ const o={f:[]}, f=APP.S.t.flights.find(x=>x.id===id), aid=APP.fplSuggest(f).aid.split(' ')[0];
+  APP.fplPasteApply(f, `N0420F250 4551N01220E DCT ${aid} DCT 4519N01158E`); let P=APP.fplBuild(f); const R=APP.routeOf(f);
+  o.pts=R.pts.map(p=>p.name+(p.area?'*':'')); if(R.pts.length!==3||!R.pts[1].area) o.f.push('pasted area not a route point '+o.pts);
+  if((P.out.f15.match(new RegExp(aid,'g'))||[]).length!==1) o.f.push('pasted f15 '+P.out.f15); if(P.warn.some(w=>w.includes(aid))) o.f.push('area reported as unknown');
+  APP.fplMan(f).noDct=true; P=APP.fplBuild(f); if(/\bDCT\b/.test(P.out.f15)||!P.out.f15.includes(aid)) o.f.push('pasted no-DCT '+P.out.f15);
+  APP.fplMan(f).noDct=false; if(!/\bDCT\b/.test(APP.fplBuild(f).out.f15)) o.f.push('pasted DCT not back'); APP.fplMan(f).noDct=true; o.aid=aid; return o; }, r.fid);
+fail.push(...ps.f);
+await page.evaluate(id=>{ APP.TAB='fpl'; APP.S.fplSel=id; APP.renderAll(); }, r.fid);
+if(!(await page.$(`[data-fplnodct="${r.fid}"]`))) fail.push('no-DCT checkbox hidden on a pasted plan');
+// point search on another flight: the area is offered and added where the user puts it, deletable
+const g=await page.evaluate(()=>{ const f=APP.S.t.flights.find(x=>!APP.routeHas(x)&&x.task!=='AEW')||APP.S.t.flights[1]; APP.S.fplSel=f.id; APP.TAB='fpl'; APP.renderAll(); return f.id; });
+await page.fill(`[data-fplq="${g}"]`, ps.aid.slice(0,5)); await page.waitForTimeout(200);
+const ab=await page.$(`#fplres-${g} [data-fpladd^="${g}|a|"]`); if(!ab) fail.push('area not offered by the point search'); else { await ab.click(); await page.waitForTimeout(200);
+  const st=await page.evaluate(id=>{ const R=APP.routeOf(APP.S.t.flights.find(x=>x.id===id)); return R.pts.map(p=>({n:p.name,a:!!p.area,m:!!p.man})); }, g);
+  if(!st.some(p=>p.a&&p.m)) fail.push('area from the search not in the route '+JSON.stringify(st));
+  const del=await page.$(`[data-rpdel="${g}|${st.findIndex(p=>p.a)}"]`); if(!del) fail.push('manual area point not deletable'); }
 // Export tab: overview – no navigation points, flight-plan tracks drawn, layers selectable
 const ov=await page.evaluate(()=>{ const o={}; APP.S.navOn=true; const cnt={n:0,area:0}; const L0=window.L, wrap=k=>{ const f=L0[k]; L0[k]=function(a,b){ cnt.n++; if(b&&b.color==='#7c3aed') cnt.area++; return f.apply(this,arguments); }; return ()=>{L0[k]=f;}; };
   const un=['circleMarker','marker','polyline','polygon'].map(wrap);

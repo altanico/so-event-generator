@@ -3412,7 +3412,7 @@ function mapLayList() { const t = S.t, has = []; const fl = FT();
   if (fl && fl.flights.some(f => routeHas(f))) has.push(['fpl', 'Piani di volo (tracce)']);
   return has; }
 function drawMap(fit) {
-  if (!MAP) return;
+  if (!MAP || !S) return;
   LAYERS.clearLayers();
   const add = l => l.addTo(LAYERS);
   const drag = (m, setter) => { m.on('dragend', e => { const ll = e.target.getLatLng(); setter([+ll.lat.toFixed(5), +ll.lng.toFixed(5)]); casDeconfAll(); save(); renderPanel(); drawMap(); }); return m; };
@@ -4305,9 +4305,9 @@ const fplMan = f => { const m = fplStore().man; if (m[f.id]) return m[f.id]; con
 // complete plan: suggestion + manual edits (fields and / or route points dragged on the map)
 // OAT work area in Italy written in field 15 (staff 4 Dec: "una cosa nostra", OAT is not handled by IFPS): the area is a route point
 // at its centre, inserted after the first route point inside it (else where it adds the least distance); kept in step with the work areas
-function routeAreaSync(f, s) { const R = routeOf(f, s), W = s.W, want = s.oat && W.kind !== 'ROUTE' && R.pts.some(p => !p.area) ? (W.areas || []).filter(z => z.poly && fplArea(z)) : [];
-  for (let i = R.pts.length - 1; i >= 0; i--) { const p = R.pts[i]; if (p.area && !want.some(z => z.id === p.area)) { R.pts.splice(i, 1); R.legs.splice(i + 1, 1); } }
-  want.forEach(z => { const c = centroid(z.poly), have = R.pts.find(p => p.area === z.id); if (have) { have.pos = c; have.name = fplArea(z); return; }
+function routeAreaSync(f, s) { const R = routeOf(f, s), W = s.W, M = fplMan(f) || {}, want = s.oat && W.kind !== 'ROUTE' && !M.pasted && R.pts.some(p => !p.area) ? (W.areas || []).filter(z => z.poly && fplArea(z)) : [];
+  for (let i = R.pts.length - 1; i >= 0; i--) { const p = R.pts[i]; if (p.area && !p.man && !want.some(z => z.id === p.area)) { R.pts.splice(i, 1); R.legs.splice(i + 1, 1); } }
+  want.forEach(z => { const c = centroid(z.poly), have = R.pts.find(p => p.area === z.id); if (have) { if (!have.man) { have.pos = c; have.name = fplArea(z); } return; }
     const [d, a] = routeEnds(f), seq = [d, ...R.pts.map(p => p.pos), a]; let at = R.pts.findIndex(p => pip(p.pos, z.poly));
     if (at >= 0) at++; else { let bc = 1e12; at = 0; for (let i = 0; i < seq.length - 1; i++) { const k = dist(seq[i], c) + dist(c, seq[i + 1]) - dist(seq[i], seq[i + 1]); if (k < bc) { bc = k; at = i; } } }
     R.pts.splice(at, 0, { id: '', name: fplArea(z), pos: c, k: 'A', area: z.id }); R.legs.splice(at, 0, { ...R.legs[at] }); }); }
@@ -4343,7 +4343,7 @@ function fplPanelHtml() { const all = fplAll(), f = fplSelF(); if (!f) return ''
   const tot = legs.reduce((m, L) => m + L.nm, 0), mins = Math.round(legs.reduce((m, L) => m + (L.t1 - L.t0), 0));
   const table = `<table style="font-size:12px;margin-top:6px"><tr><th>#</th><th>Da → a</th><th>Tipo</th><th>Quota</th><th>NM</th><th></th></tr>
     ${legs.map((L, i) => `<tr><td>${i + 1}</td><td style="font-size:11.5px">${esc(L.from)} → ${esc(L.to)}</td><td><select data-rl="${f.id}|${i}" data-k="type" title="${esc(LEGT[L.type].d)}" style="padding:2px 4px;min-width:70px;border-left:4px solid ${LEGT[L.type].col}">${Object.keys(LEGT).map(k => `<option ${k === L.type ? 'selected' : ''} title="${esc(LEGT[k].d)}">${k}</option>`).join('')}</select></td><td style="white-space:nowrap">${lvlIn(L, i)}</td><td>${L.nm}</td>
-      <td style="white-space:nowrap">${i < R.pts.length ? `<button class="b sm" data-rpup="${f.id}|${i}" title="Sposta prima" ${i ? '' : 'disabled'} style="padding:1px 5px">↑</button>${R.pts[i].area ? '' : `<button class="b sm danger" data-rpdel="${f.id}|${i}" title="Togli il punto ${esc(R.pts[i].name)}" style="padding:1px 5px">✕</button>`}` : ''}</td></tr>`).join('')}</table>`;
+      <td style="white-space:nowrap">${i < R.pts.length ? `<button class="b sm" data-rpup="${f.id}|${i}" title="Sposta prima" ${i ? '' : 'disabled'} style="padding:1px 5px">↑</button>${R.pts[i].area && !R.pts[i].man ? '' : `<button class="b sm danger" data-rpdel="${f.id}|${i}" title="Togli il punto ${esc(R.pts[i].name)}" style="padding:1px 5px">✕</button>`}` : ''}</td></tr>`).join('')}</table>`;
   const warn = p.warn.filter(x => !/^Rotta da creare/.test(x));
   return `${tabs}${cta}
   <div class="card" style="margin-top:6px"><div class="row" style="align-items:baseline"><b style="flex:1">${esc(f.cs)} · ${esc(dep)} → ${esc(arr)}</b><span class="muted" style="font-size:11.5px">${f.size} × ${esc(f.type)} · ${tot} NM · ${hhmm(mins)} · ${esc(p.out.f8)}</span></div>
@@ -4364,7 +4364,7 @@ function fplPanelHtml() { const all = fplAll(), f = fplSelF(); if (!f) return ''
       <label>18 · Altre informazioni</label><textarea data-fpl="${f.id}:f18" style="min-height:40px;font-family:monospace">${esc(p.out.f18)}</textarea>
       <label style="display:flex;gap:6px;align-items:center;margin:4px 0 0;font-weight:400"><input type="checkbox" id="fploat" style="width:auto" ${fplStore().icao ? 'checked' : ''}> OAT ICAO Format (OAT / GAT nel campo 15 invece di RMK/OAT nel 18)</label>
       <button class="b sm shrink" data-fplreset="${f.id}" ${p.man ? '' : 'disabled'} style="margin-top:4px">Ripristina i campi proposti</button></details>
-    ${p.pasted ? '' : `<label class="chip" style="margin-top:6px"><input type="checkbox" data-fplnodct="${f.id}" ${(fplMan(f) || {}).noDct ? 'checked' : ''}> Rotta senza DCT</label> <span class="muted" style="font-size:11px">il formato ICAO scrive DCT tra i punti fuori aerovia; alcuni strumenti accettano la rotta senza</span>`}
+    ${`<label class="chip" style="margin-top:6px"><input type="checkbox" data-fplnodct="${f.id}" ${(fplMan(f) || {}).noDct ? 'checked' : ''}> Rotta senza DCT</label> <span class="muted" style="font-size:11px">il formato ICAO scrive DCT tra i punti fuori aerovia; alcuni strumenti accettano la rotta senza</span>`}
     ${warn.length ? `<div style="margin-top:6px">${warn.map(x => `<div style="font-size:11.5px;color:#b45309">⚠ ${esc(x)}</div>`).join('')}</div>` : ''}
     <pre style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:8px;font-size:12px;white-space:pre-wrap;margin:6px 0" data-fpltxt="${f.id}">${esc(p.icaoTxt)}</pre>
     ${p.pasted ? '' : `<p class="muted" style="font-size:11px;margin:0 0 6px">Il piano generato è solo un aiuto di base: non controlla prestazioni dell'aereo, livelli, disponibilità delle aerovie, RAD / CDR, SID / STAR. Verificalo e invialo con il tuo strumento di pianificazione, oppure incolla qui sopra un piano fatto altrove.</p>`}
@@ -4478,9 +4478,17 @@ function drawRoutes(add) { const T0 = FT(); if (!T0 || MODE !== 'staff') return;
   void line; }
 // map click while a route is open: "+ Punti dalla mappa" on, or the route still empty → a point where it adds the least distance
 function routeMapClick(p) { if (!routeEditOn()) return false; const f = fplSelF(); if (!f || !(FADD || !routeHas(f))) return false; if (Date.now() - LEGDRAG < 400) return true; routeAppend(f, snapPt(p, snapR())); return true; }
-function fplResHtml(f, q) { const P = routeOf(f).pts, near = P.length ? P[Math.floor(P.length / 2)].pos : routeEnds(f)[0], r = navSearch(q, near);
-  if (!r.length) return String(q || '').trim().length >= 2 ? '<span class="muted" style="font-size:12px">Nessun punto trovato.</span>' : '';
-  return r.map(x => x.coord ? `<button class="b sm" data-fpladd="${f.id}|c|${x.coord.join(',')}">⌖ ${icaoLL(x.coord)}</button>` : `<button class="b sm" data-fpladd="${f.id}|p|${x.p.i}" title="${esc(navTypeTxt(x.p))} · ${icaoLL(x.p.pos)}">${navSvgP(x.p, 14)} ${esc(navName(x.p))}</button>`).join(''); }
+// Italian reserved areas as route points (OAT, staff 4 Dec): found by the point search and read from pasted plans
+const areaPt = (z, man) => ({ id: '', name: fplArea(z), pos: centroid(z.poly), k: 'A', area: z.id, ...(man ? { man: true } : {}) });
+const areaZones = () => { const seen = new Set(); return [...RES(), ...LIB()].filter(z => z && z.poly && fplArea(z) && !seen.has(z.id) && seen.add(z.id)); };
+const areaByTok = t => areaZones().find(z => fplArea(z) === String(t || '').toUpperCase());
+function areaSearch(q) { q = String(q || '').trim().toUpperCase().replace(/[\s-]/g, ''); if (q.length < 2) return [];
+  const k = z => [fplArea(z), z.id.replace(/[\s-]/g, '').toUpperCase(), z.id.replace(/^LI-/, '').replace(/[\s-]/g, '').toUpperCase()];
+  return areaZones().filter(z => k(z).some(x => x.startsWith(q) || x.includes(q))).sort((a, b) => fplArea(a).length - fplArea(b).length).slice(0, 6); }
+function fplResHtml(f, q) { const P = routeOf(f).pts, near = P.length ? P[Math.floor(P.length / 2)].pos : routeEnds(f)[0], r = navSearch(q, near), A = areaSearch(q);
+  const ab = A.map(z => `<button class="b sm" data-fpladd="${f.id}|a|${esc(z.id)}" title="Area ${esc(z.id)}${z.name ? ' – ' + esc(z.name) : ''}: punto della rotta al centro dell'area (solo tratte OAT; campo 15 + OPAREA/ nel campo 18)" style="border-color:#7c3aed;color:#6d28d9">▦ ${esc(fplArea(z))}</button>`).join('');
+  if (!r.length && !A.length) return String(q || '').trim().length >= 2 ? '<span class="muted" style="font-size:12px">Nessun punto trovato.</span>' : '';
+  return ab + r.map(x => x.coord ? `<button class="b sm" data-fpladd="${f.id}|c|${x.coord.join(',')}">⌖ ${icaoLL(x.coord)}</button>` : `<button class="b sm" data-fpladd="${f.id}|p|${x.p.i}" title="${esc(navTypeTxt(x.p))} · ${icaoLL(x.p.pos)}">${navSvgP(x.p, 14)} ${esc(navName(x.p))}</button>`).join(''); }
 function renderPanel() {
   const p = $('#panel'), top = p.scrollTop, wy = window.scrollY, keep = {}; p.querySelectorAll('[data-keep]').forEach(el => keep[el.dataset.keep] = el.scrollTop);
   p.innerHTML = MODE === 'staff' && S && S.kind === '' ? kindChooserHtml() : isFree() && TAB !== 'fpl' ? freeHtml() : (isFree() ? '<button class="b sm shrink" data-tab="scenario" style="margin-bottom:6px">← Torna al pacchetto</button>' : '') + ({ scenario: renderScenario, cas: renderCas, pr: renderPR, sar: renderSAR, aib: renderAIB, roster: renderRoster, tailor: renderTailor, fpl: renderFpl, export: renderExport }[TAB] || renderScenario)() +
@@ -4929,6 +4937,7 @@ function fplFromRoute(f, s, M, icao) { const R = routeOf(f, s), legs = routeLegs
   const sug = { f7: cs, f8: rules + (oat ? 'M' : 'G'), f9: `${f.size > 1 ? f.size : ''}${s.A.desig || 'ZZZZ'}/${s.A.wake}`, f10: anyI ? (['TANKER', 'AEW', 'TRANSPORT', 'MPA'].includes(s.A.a.cat) ? 'SDFGHIRWY/S' : 'SDFGRY/S') : 'SY/S',
     f13: `${s.dep}${fplClock(0)}`, f15, f16: `${s.dest}${hhmm(eet)}${s.altn ? ' ' + s.altn : ''}`, f18: r18.join(' ') || '0' };
   const out = {}; Object.keys(sug).forEach(k => { out[k] = M[k] != null && M[k] !== '' ? M[k] : sug[k]; });
+  if (M.noDct) out.f15 = String(out.f15).split(/\s+/).filter(x => x !== 'DCT').join(' '); /* also pasted / typed field 15; the text is kept, the flag only filters it (staff 4 Dec) */
   if (!P.length) warn.unshift(`Rotta da creare: ${freeCode(f.base) === freeCode(f.arr || f.base) ? 'clicca sulla mappa o su un punto di navigazione' : 'trascina la linea partenza → arrivo sulla mappa, clicca un punto'} oppure cerca un punto`);
   if (M.pasted) warn.unshift(...(M.pasted.warn || []));
   legs.forEach(L => warn.push(...L.warn)); warn.push(...radWarn(f, legs, P)); if (noAw.length) warn.push(`Tratt${noAw.length > 1 ? 'i' : 'o'} ${noAw.join(', ')} IGAT sotto FL195 in DCT: sotto FL195 la parte GAT IFR va su aerovia (aggiungi i punti dell'aerovia)`);
@@ -4969,6 +4978,7 @@ function f15Route(f15, f, defType) { const tk = String(f15 || '').toUpperCase().
     if (t === 'IFR' || t === 'VFR') { ifr = t === 'IFR'; continue; } if (t === 'OAT' || t === 'GAT') { oat = t === 'OAT'; continue; }
     if (/^(STAY\d|[A-Z0-9]+\/\d{4}$)/.test(t) && !/\/[NKM]\d/.test(t)) continue;
     let chg = null; const sl = t.indexOf('/'); if (sl > 0) { chg = t.slice(sl + 1); t = t.slice(0, sl); }
+    const za = areaByTok(t); if (za && !chg) { push(areaPt(za, true)); continue; } /* Italian area in a pasted field 15 (OAT convention, staff 4 Dec) */
     const m = t.match(COORD_RE); let p = null;
     if (m) { const la = (+m[1] + (+m[2] || 0) / 60) * (m[3] === 'S' ? -1 : 1), lo = (+m[4] + (+m[5] || 0) / 60) * (m[6] === 'W' ? -1 : 1); p = { id: '', name: t, pos: [+la.toFixed(4), +lo.toFixed(4)], k: '' }; }
     else if (NAV && NAV.awy && NAV.awy[t] && pts.length && tk[i + 1]) { // airway: the points between the last point and the next one
@@ -5265,7 +5275,7 @@ document.addEventListener('click', e => { const t = e.target.closest('[data-nava
   if (d.fplpasteok) { const f = fp(d.fplpasteok), ta = document.querySelector(`[data-fplpaste="${d.fplpasteok}"]`); if (f && ta) fplPasteApply(f, ta.value); return; }
   if (d.fplundo) { const f = fp(d.fplundo); if (f) fplPasteUndo(f); return; }
   if (d.fplclear) { const f = fp(d.fplclear); return routeSet(f, R => { R.pts = []; R.legs = R.legs.slice(0, 1); }); }
-  if (d.fpladd) { const [id, k, v] = d.fpladd.split('|'), f = fp(id); if (!f) return; const pt = k === 'c' ? rpCoord(v.split(',').map(Number)) : rpPt(NAV.pts[+v]); routeAppend(f, pt); toast(`${pt.name} aggiunto alla rotta`); } });
+  if (d.fpladd) { const [id, k, v] = d.fpladd.split('|'), f = fp(id); if (!f) return; let pt; if (k === 'a') { const z = areaZones().find(q => q.id === v); if (!z) return; if (routeOf(f).pts.some(p => p.area === z.id)) return toast(`${fplArea(z)} è già nella rotta`); pt = areaPt(z, true); } else pt = k === 'c' ? rpCoord(v.split(',').map(Number)) : rpPt(NAV.pts[+v]); routeAppend(f, pt); toast(`${pt.name} aggiunto alla rotta`); } });
 // calibration: aerodrome to check, radio aid, runway, landing (v1.33)
 const calArr = () => { const F = FREE(), c = CAL(); F.flights.forEach(x => { x.arr = c.land === 'ad' && c.ad ? c.ad : x.dep; }); F.built = 0; };
 document.addEventListener('click', e => { const t = e.target.closest('[data-calad],[data-calaid]'); if (!t || !S || !isFree()) return; const c = CAL();
