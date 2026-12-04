@@ -2,7 +2,7 @@
 
 ## Next build
 
-(empty)
+- [ ] **RAMROD without the "Position" row** (staff 4 Dec: "rimuovi la riga con i numeri nella ramrod"): in the GCI / JTAC packs the RAMROD is shown as the word only (one row of letters, no numbers); procedure text unchanged. Test.
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
