@@ -34,6 +34,11 @@ const r=await page.evaluate(async()=>{ const o={f:[]}; await APP.navInit();
     const two=s.W.areas.filter(z=>z.poly&&/^LI-/.test(z.id)); o.nAreas=two.length;
     if(two.length>1){ APP.fplMan(g).areaJoin=false; P=APP.fplBuild(g); const n1=APP.routeOf(g).pts.filter(p=>p.area).length; APP.fplMan(g).areaJoin=true; P=APP.fplBuild(g); const n2=APP.routeOf(g).pts.filter(p=>p.area).length; o.join=[n1,n2,P.out.f15];
       const can=new Set(two.map(z=>z.id.replace(/[A-Z]$/,''))).size===1; if(can&&!(n1===two.length&&n2===1)) o.f.push('areas one by one / together '+JSON.stringify(o.join)); } }
+  // v1.52: military fixes of MIL.fix with the aerodrome prefix: PA-BRAVO / PI-RULFE written BRAVO / RULFE (IFR and VFR), found when pasted
+  for (const rules of ['VM','IM']) { APP.fplPasteApply(f, `(FPL-TEST1-${rules}\n-2EUFI/M-SDFGRY/S\n-LIPS1000\n-N0420F150 BRAVO RULFE\n-LIPS0100)`); const R3=APP.routeOf(f);
+    if(R3.pts.map(p=>p.id).join(' ')!=='PA-BRAVO PI-RULFE') o.f.push(rules+' paste BRAVO RULFE '+R3.pts.map(p=>p.id));
+    APP.routeInsertAt(f,{id:'',name:'4530N01230E',pos:[45.5,12.5],k:''},1); const P3=APP.fplBuild(f); if(!/ BRAVO 4530N01230E RULFE$/.test(P3.out.f15.replace(/ DCT/g,''))) o.f.push(rules+' f15 '+P3.out.f15);
+    if(/PA-|PI-|4532N01255E/.test(P3.out.f15)) o.f.push(rules+' prefix or coordinates '+P3.out.f15); if(R3.pts[0].name!=='BRAVO') o.f.push('leg name '+R3.pts[0].name); APP.fplPasteUndo(f); }
   { const zs=APP.LIB().filter(z=>/^LI-R49[A-F]$/.test(z.id)); if(zs.length===6&&APP.areaJoinTok(zs)!=='LIR49ABCDEF') o.f.push('areas together '+APP.areaJoinTok(zs)); if(APP.areaJoinTok(APP.LIB().filter(z=>/^LI-R(21A|49A)$/.test(z.id)))!==null) o.f.push('different stems joined'); }
   return o; });
 fail.push(...r.f); console.log(JSON.stringify({p1:r.p1,f15:r.f15,f18:r.f18,join:r.join,n:r.nAreas}));

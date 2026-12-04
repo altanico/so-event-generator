@@ -4192,10 +4192,12 @@ function renderExport() {
    The plan is a starting point: every field can be edited, a manual edit is kept, "Ripristina suggerito" goes back.
    ===================================================================== */
 let LOOPEN = ''; // flight whose loadout editor is open
+// military fixes of MIL.fix with the aerodrome prefix (PA-BRAVO, PI-RULFE): in the flight plan only the name after the dash (staff 4 Dec)
+const milName = id => String(id || '').replace(/^[^-]*-/, '');
 let NAV = null, NAVG = null, NAVL = null; // navigation database (data/navdb.json), airway graph, map layer
 async function navInit() { try { const r = await fetch('data/navdb.json', { cache: 'no-cache' }); if (!r.ok) return; const j = await r.json();
   const pts = j.pts.map(([id, la, lo, k, x], i) => ({ id, pos: [la, lo], k, x: x || '', i })), by = {};
-  pts.forEach(p => (by[p.id] = by[p.id] || []).push(p));
+  pts.forEach(p => { (by[p.id] = by[p.id] || []).push(p); if (p.k === 'M' && p.id.includes('-')) { const n = milName(p.id); (by[n] = by[n] || []).push(p); } }); // PA-BRAVO also found as BRAVO (pasted plans)
   NAV = { pts, by, awy: j.awy || {}, manual: j.manual || [], airac: j.airac || '', src: j.src || '', acc: j.acc || null,
     atc: (j.atc || []).map(([cs, freq, icao, kind]) => ({ cs, freq, icao, type: kind, name: '', fir: '', db: true })) }; NAVG = null;
   if (S && !S.c2edit) S.c2sel = null; // positions proposed before the ATC data arrived are proposed again (unless edited by the staff)
@@ -4217,8 +4219,8 @@ const icaoLL = p => { const f = (v, w, h) => { const a = Math.abs(v); let d = Ma
   return f(p[0], 2, p[0] >= 0 ? 'N' : 'S') + f(p[1], 3, p[1] >= 0 ? 'E' : 'W'); };
 // field 15 token of a route point: published / valid ident, otherwise coordinates (military gates and long names)
 // VFR legs (staff 4 Dec, real Italian military plans): the point by its name, also with spaces (GATE EAST, SPRESIANO); coordinates only without a name
-const fplTokV = p => p.area ? p.name : p.k === 'G' ? String(p.name || '').toUpperCase() : p.k === 'R' && p.x ? String(p.x).toUpperCase() : p.id && /^[A-Z][A-Z0-9]{1,4}$/.test(p.id) ? p.id : p.name && !COORD_RE.test(p.name) && /[A-Z]{2}/.test(p.name) && !/^\d/.test(p.name) ? String(p.name).toUpperCase() : icaoLL(p.pos);
-const fplTok = p => p.area ? p.name : p.id && p.k !== 'G' && /^[A-Z][A-Z0-9]{1,4}$/.test(p.id) ? p.id : icaoLL(p.pos);
+const fplTokV = p => p.area ? p.name : p.k === 'M' && p.id ? milName(p.id) : p.k === 'G' ? String(p.name || '').toUpperCase() : p.k === 'R' && p.x ? String(p.x).toUpperCase() : p.id && /^[A-Z][A-Z0-9]{1,4}$/.test(p.id) ? p.id : p.name && !COORD_RE.test(p.name) && /[A-Z]{2}/.test(p.name) && !/^\d/.test(p.name) ? String(p.name).toUpperCase() : icaoLL(p.pos);
+const fplTok = p => p.area ? p.name : p.k === 'M' && p.id ? milName(p.id) : p.id && p.k !== 'G' && /^[A-Z][A-Z0-9]{1,4}$/.test(p.id) ? p.id : icaoLL(p.pos);
 const hhmm = min => { min = Math.max(0, Math.round(min)); return String(Math.floor(min / 60) % 100).padStart(2, '0') + String(min % 60).padStart(2, '0'); };
 const fplH = () => { const m = String(S.meta.hHour || '').match(/(\d{1,2})[:.]?(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
 const fplClock = off => { const h = fplH(); return hhmm((((h == null ? 0 : h) + off) % 1440 + 1440) % 1440); };
@@ -4839,7 +4841,7 @@ function radHelpHtml(f) { if (!RAD) return ''; const legs = routeLegs(f), out = 
 const fdep = () => { const x = FREE().flights[0]; return x && ap(x.dep); }, farr = () => { const x = FREE().flights[0]; return x && ap(x.arr || x.dep); };
 const legLvlDef = (type, cat) => type === 'BOAT' ? (cat === 'HELO' ? 500 : 1000) : type === 'VOAT' || type === 'VGAT' ? (cat === 'HELO' || cat === 'LIGHT' ? -45 : 95) : (cat === 'HELO' ? -60 : cat === 'LIGHT' ? 85 : 150);
 const legLvlTxt = l => l.type === 'BOAT' ? `${l.agl} ft AGL` : l.lvl > 0 ? 'FL' + String(l.lvl).padStart(3, '0') : `${-l.lvl * 100} ft`;
-function rpPt(p) { return { id: p.id || '', name: p.id ? navName(p) : icaoLL(p.pos), pos: p.pos.slice(), k: p.k || '', x: p.x || '' }; }
+function rpPt(p) { return { id: p.id || '', name: p.id ? (p.k === 'M' ? milName(p.id) : navName(p)) : icaoLL(p.pos), pos: p.pos.slice(), k: p.k || '', x: p.x || '' }; }
 const rpCoord = pos => ({ id: '', name: icaoLL(pos), pos: [+pos[0].toFixed(4), +pos[1].toFixed(4)], k: '' });
 // procedure points (IAF / ARR / FAF / VORxx / TACxx of MIL.fix, terminal and holding fixes): never proposed, never used to snap a dropped point – still selectable by clicking them
 const navProc = q => (q.k === 'M' && /^(HI-?TAC|IAF|ARR|FAF|FAP|IF\b|MAP|VOR|ILS|TAC|NDB|MLS|LOC|LLZ|DME|RWY|APP)/i.test(q.id || '')) || (q.k === 'F' && /^[TH]/.test(q.x || ''));
