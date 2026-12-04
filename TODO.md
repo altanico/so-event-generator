@@ -46,6 +46,10 @@ Waiting for the data: the staff looks for the list of the Italian HEMS bases and
   - Symbols: ICAO Annex 4 standard (staff 21 Nov: no AIP GEN 2.3 legend needed).
   - Done as: map button "🧭 Navigazione ▾" opens the panel (master switch, 12 switches with their symbol: VOR / VOR-DME, VORTAC, TACAN / DME, NDB, en-route fixes, terminal fixes (off by default), FRA points, VRP, military points, military gates, lower airways, point names), counter of visible points / points appearing on zoom; choice saved in S.navL. ICAO Annex 4 SVG symbols (L.divIcon), names as labels from zoom 8 (navaids) / 9; tooltip with type, frequency, coordinates. With a flight plan open, click on a point -> popup "Aggiungi alla rotta di <cs>" (before the arrival point) or "Sostituisci il punto n". Route editor in the card: table of the points (symbol, name, type, coordinates, via) with ▲ ▼ ✕, search box "Aggiungi punto" (ident prefix, VRP / gate name, coordinates 4530N01230E / 453012N0123045E / 45.5 12.3; Enter adds the first result) and "Posizione". PDF / slide maps do not draw navigation points, so nothing to change there.
 
+## v1.50.1 (4 Dec 2026) – done
+
+- [x] **A pasted plan can be edited on the map** (staff 4 Dec, screenshot: route changed on the map, field 15 still the pasted text: "quello che vorrei è che si potesse incollare un piano e poi modificarlo sulla mappa"). Any change of the route of a pasted plan (points added / moved / deleted, leg type or level) rebuilds field 15 from the route; the other pasted fields (7, 8, 9, 10, 13, 16, 18) stay; note "Piano incollato modificato sulla mappa…" in the panel. Paste and "undo" do not count as edits (`routeSet(f, fn, keep)`). Several areas written together in a pasted field 15 (e.g. LIR21AB = R21A + R21B) are read as one area point (centre of both, both outlined). Test: fplarea.js.
+
 ## v1.50 build (4 Dec 2026) – done
 
 - [x] **Flight plan: OAT areas also by hand** (staff 4 Dec, "ok" to the proposal): today the area point is added only automatically from the flight's work area (`routeAreaSync`).

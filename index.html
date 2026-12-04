@@ -4458,7 +4458,7 @@ function navPopup(p, f) { const pts = routeOf(f).pts, bs = 'display:flex;align-i
 function drawRoutes(add) { const T0 = FT(); if (!T0 || MODE !== 'staff') return; const edit = routeEditOn(), sel = edit ? fplSelF() : null;
   if (mapOv()) { if (mapLay().fpl === false) return; // Export overview: every flight-plan track, not editable
     T0.flights.forEach(f => { if (!routeHas(f)) return; const legs = routeLegs(f), R = routeOf(f); legs.forEach(lg => add(L.polyline([lg.a, lg.b], { color: LEGT[lg.type].col, weight: 3, opacity: .85, dashArray: lg.oat ? null : '8 5' })).bindTooltip(`${esc(f.cs)} · ${esc(lg.from)} → ${esc(lg.to)} · ${lg.type} · ${legLvlTxt(lg)}`, { sticky: true }));
-      R.pts.forEach(p => { if (p.area) { const z = RES().find(q => q.id === p.area); if (z && z.poly) add(L.polygon(z.poly, { color: '#7c3aed', weight: 3, fillOpacity: .05, interactive: false }));
+      R.pts.forEach(p => { if (p.area) { areaZones().filter(q => String(p.area).split('+').includes(q.id)).forEach(z => add(L.polygon(z.poly, { color: '#7c3aed', weight: 3, fillOpacity: .05, interactive: false })));
           add(L.marker(p.pos, { interactive: false, icon: L.divIcon({ className: '', html: `<div style="background:#7c3aed;color:#fff;border-radius:4px;padding:1px 5px;font:700 10px sans-serif;white-space:nowrap;transform:translate(-50%,-50%);display:inline-block">${esc(p.name)}</div>`, iconSize: [0, 0] }) })); }
         else add(L.circleMarker(p.pos, { radius: 3, color: '#0f172a', weight: 1, fillColor: '#fff', fillOpacity: 1 })).bindTooltip(`${esc(f.cs)} · ${esc(p.name)}`); }); }); return; }
   if (!edit && !isFree()) return;
@@ -4469,7 +4469,7 @@ function drawRoutes(add) { const T0 = FT(); if (!T0 || MODE !== 'staff') return;
     pl.bindTooltip(R.pts.length ? `${esc(f.cs)} · tratto ${i + 1} · ${lg.type} · ${legLvlTxt(lg)} · ${lg.nm} NM · trascinalo per aggiungere un punto` : `${esc(f.cs)} · trascina questa linea per creare la rotta`, { sticky: true });
     legDrag(pl, [lg.a, lg.b], (bi, pos) => routeDrop(f, i, pos)); });
   if (RAD) [['dep', legs[0], 0], ['arr', legs[legs.length - 1], 1]].forEach(([k, Lg, e]) => { if (!Lg.ifr || Lg.oat) return; const r = radPts(f, k); if (!r) return; r.ok.forEach(id => { const q = navRes(id, routeEnds(f)[e]); if (q) add(L.circleMarker(q.pos, { radius: 11, color: '#ea580c', weight: 2, fill: false, dashArray: '3 3', interactive: false })); }); });
-  R.pts.forEach((p, i) => { if (p.area) { const z = RES().find(q => q.id === p.area); if (z && z.poly) add(L.polygon(z.poly, { color: '#7c3aed', weight: 3, fillOpacity: .06, interactive: false }));
+  R.pts.forEach((p, i) => { if (p.area) { areaZones().filter(q => String(p.area).split('+').includes(q.id)).forEach(z => add(L.polygon(z.poly, { color: '#7c3aed', weight: 3, fillOpacity: .06, interactive: false })));
       add(L.marker(p.pos, { zIndexOffset: 800, icon: L.divIcon({ className: '', html: `<div style="background:#7c3aed;color:#fff;border-radius:4px;padding:1px 6px;font:700 11px sans-serif;white-space:nowrap;border:2px solid #fff;box-shadow:0 1px 3px #0006;transform:translate(-50%,-50%);display:inline-block">${i + 1} · ${esc(p.name)}</div>`, iconSize: [0, 0] }) })).bindTooltip(`${i + 1} · area ${esc(p.name)} – punto della rotta al centro dell'area (OAT, campo 15); si sposta con l'area`); return; }
     const m = add(L.marker(p.pos, { draggable: true, icon: L.divIcon({ className: '', html: `<div style="background:#0f172a;color:#fff;border-radius:50%;width:20px;height:20px;line-height:20px;text-align:center;font:700 11px sans-serif;border:2px solid #fff;box-shadow:0 1px 3px #0006">${i + 1}</div>`, iconSize: [20, 20], iconAnchor: [10, 10] }), zIndexOffset: 800 }));
     m.bindTooltip(`${i + 1} · ${esc(p.name)} · trascina per spostarlo, doppio clic per toglierlo`);
@@ -4479,9 +4479,11 @@ function drawRoutes(add) { const T0 = FT(); if (!T0 || MODE !== 'staff') return;
 // map click while a route is open: "+ Punti dalla mappa" on, or the route still empty → a point where it adds the least distance
 function routeMapClick(p) { if (!routeEditOn()) return false; const f = fplSelF(); if (!f || !(FADD || !routeHas(f))) return false; if (Date.now() - LEGDRAG < 400) return true; routeAppend(f, snapPt(p, snapR())); return true; }
 // Italian reserved areas as route points (OAT, staff 4 Dec): found by the point search and read from pasted plans
-const areaPt = (z, man) => ({ id: '', name: fplArea(z), pos: centroid(z.poly), k: 'A', area: z.id, ...(man ? { man: true } : {}) });
+const areaPt = (z, man) => ({ id: '', name: z.tok || fplArea(z), pos: centroid(z.poly), k: 'A', area: z.id, ...(man ? { man: true } : {}) });
 const areaZones = () => { const seen = new Set(); return [...RES(), ...LIB()].filter(z => z && z.poly && fplArea(z) && !seen.has(z.id) && seen.add(z.id)); };
-const areaByTok = t => areaZones().find(z => fplArea(z) === String(t || '').toUpperCase());
+const areaByTok = t => { t = String(t || '').toUpperCase(); const A = areaZones(), z = A.find(q => fplArea(q) === t); if (z) return z;
+  const m = /^(LI[A-Z]{1,3}\d+)([A-Z]{2,4})$/.exec(t); if (!m) return null; const parts = m[2].split('').map(c => A.find(q => fplArea(q) === m[1] + c)); if (parts.some(q => !q)) return null;
+  return { id: parts.map(q => q.id).join('+'), name: t, poly: parts.flatMap(q => q.poly), tok: t, parts }; }; // several areas written together (e.g. LIR21AB = R21A + R21B)
 function areaSearch(q) { q = String(q || '').trim().toUpperCase().replace(/[\s-]/g, ''); if (q.length < 2) return [];
   const k = z => [fplArea(z), z.id.replace(/[\s-]/g, '').toUpperCase(), z.id.replace(/^LI-/, '').replace(/[\s-]/g, '').toUpperCase()];
   return areaZones().filter(z => k(z).some(x => x.startsWith(q) || x.includes(q))).sort((a, b) => fplArea(a).length - fplArea(b).length).slice(0, 6); }
@@ -4852,7 +4854,8 @@ const routeHas = f => routeOf(f).pts.length > 0;
 // simple navigation mission: the engine's route element of the flight = the route of its flight plan (documents, serials)
 function routeSync() { if (!S.t || !isFree() || FREE().mis !== 'NAV') return; S.t.airspace.forEach(a => { if (a.type !== 'ROUTE') return; const f = S.t.flights.find(x => x.id === a.flight); if (!f) return;
   const R = routeOf(f), d = ap(f.base), r = ap(f.arr || f.base); a.pts = [d, ...R.pts.map(p => p.pos), r].filter(Boolean).map(p => p.slice()); a.names = [freeCode(f.base), ...R.pts.map(p => p.name), freeCode(f.arr || f.base)]; }); }
-function routeSet(f, fn) { if (!f) return; fn(routeOf(f)); routeOf(f); routeSync(); freeC2Sync(); save(); renderPanel(); drawMap(); demSoon(); }
+// a pasted plan stays editable on the map (staff 4 Dec): any change of its route rebuilds field 15 from the route, the other pasted fields stay
+function routeSet(f, fn, keep) { if (!f) return; if (!keep) { const M = fplMan(f); if (M && M.pasted && M.f15 != null) { delete M.f15; M.pasted.edited = true; } } fn(routeOf(f)); routeOf(f); routeSync(); freeC2Sync(); save(); renderPanel(); drawMap(); demSoon(); }
 const routeEnds = f => { const d = (f.base && ap(f.base)) || geom().front; return [d, ap(f.arr || f.base) || d]; };
 // insert a point where it adds the least distance
 // a new point goes at the end of the route, in the order it is flown (staff 22 Nov); only dragging a leg inserts in the middle
@@ -4939,7 +4942,7 @@ function fplFromRoute(f, s, M, icao) { const R = routeOf(f, s), legs = routeLegs
   const out = {}; Object.keys(sug).forEach(k => { out[k] = M[k] != null && M[k] !== '' ? M[k] : sug[k]; });
   if (M.noDct) out.f15 = String(out.f15).split(/\s+/).filter(x => x !== 'DCT').join(' '); /* also pasted / typed field 15; the text is kept, the flag only filters it (staff 4 Dec) */
   if (!P.length) warn.unshift(`Rotta da creare: ${freeCode(f.base) === freeCode(f.arr || f.base) ? 'clicca sulla mappa o su un punto di navigazione' : 'trascina la linea partenza → arrivo sulla mappa, clicca un punto'} oppure cerca un punto`);
-  if (M.pasted) warn.unshift(...(M.pasted.warn || []));
+  if (M.pasted) warn.unshift(...(M.pasted.edited ? ['Piano incollato modificato sulla mappa: il campo 15 segue la rotta, gli altri campi restano quelli incollati'] : []), ...(M.pasted.warn || []));
   legs.forEach(L => warn.push(...L.warn)); warn.push(...radWarn(f, legs, P)); if (noAw.length) warn.push(`Tratt${noAw.length > 1 ? 'i' : 'o'} ${noAw.join(', ')} IGAT sotto FL195 in DCT: sotto FL195 la parte GAT IFR va su aerovia (aggiungi i punti dell'aerovia)`);
   if (igat) warn.push('Parte IGAT: valida la rotta con il tool EUROCONTROL (IFPS) prima di inviare il piano');
   if (out.f7.length > 7) warn.push(`Nominativo "${out.f7}" oltre 7 caratteri (campo 7)`);
@@ -4998,9 +5001,9 @@ function fplPasteApply(f, txt) { const P = fplParse(txt); if (!P) return toast('
   const warn = []; if (P.f15) { const r = f15Route(P.f15, f, R.legs[0] ? R.legs[0].type : 'IOAT'); if (r) { R.pts = r.pts; R.legs = r.legs; if (r.spd) R.spd = r.spd; warn.push(...r.warn); } }
   if (P.f13 && freeCode(f.base) && P.f13.slice(0, 4) !== freeCode(f.base)) warn.push(`partenza del piano incollato ${P.f13.slice(0, 4)} diversa da quella del volo (${freeCode(f.base)})`);
   if (P.f16 && freeCode(f.arr || f.base) && P.f16.slice(0, 4) !== freeCode(f.arr || f.base)) warn.push(`arrivo del piano incollato ${P.f16.slice(0, 4)} diverso da quello del volo (${freeCode(f.arr || f.base)})`);
-  M.pasted = { txt: String(txt).slice(0, 4000), kind: P.kind, warn }; routeSet(f, () => { }); toast(`Piano incollato (${P.kind})`); }
+  M.pasted = { txt: String(txt).slice(0, 4000), kind: P.kind, warn }; routeSet(f, () => { }, true); toast(`Piano incollato (${P.kind})`); }
 function fplPasteUndo(f) { const M = fplMan(f); if (!M || !M.pasted) return; const g = M.routeGen || { pts: [], legs: [] }; FPLK.forEach(k => delete M[k]); Object.assign(M, g.man || {});
-  delete M.pasted; delete M.routeGen; routeSet(f, R => { delete R.spd; R.pts = g.pts || []; R.legs = g.legs && g.legs.length ? g.legs : R.legs.slice(0, 1); }); }
+  delete M.pasted; delete M.routeGen; routeSet(f, R => { delete R.spd; R.pts = g.pts || []; R.legs = g.legs && g.legs.length ? g.legs : R.legs.slice(0, 1); }, true); }
 const FPL_AID = 'Suggested route only: aircraft performance, levels, airway availability, RAD / CDR and SID / STAR are not checked – check and file with your own planning tool.';
 document.addEventListener('change', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.fplfile || !S || !FT()) return; const f = FT().flights.find(x => x.id === t.dataset.fplfile), fl = t.files && t.files[0]; if (!f || !fl) return;
   const rd = new FileReader(); rd.onload = () => fplPasteApply(f, String(rd.result || '')); rd.readAsText(fl); t.value = ''; });

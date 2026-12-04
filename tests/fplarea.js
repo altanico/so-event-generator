@@ -35,7 +35,15 @@ const ps=await page.evaluate(id=>{ const o={f:[]}, f=APP.S.t.flights.find(x=>x.i
   o.pts=R.pts.map(p=>p.name+(p.area?'*':'')); if(R.pts.length!==3||!R.pts[1].area) o.f.push('pasted area not a route point '+o.pts);
   if((P.out.f15.match(new RegExp(aid,'g'))||[]).length!==1) o.f.push('pasted f15 '+P.out.f15); if(P.warn.some(w=>w.includes(aid))) o.f.push('area reported as unknown');
   APP.fplMan(f).noDct=true; P=APP.fplBuild(f); if(/\bDCT\b/.test(P.out.f15)||!P.out.f15.includes(aid)) o.f.push('pasted no-DCT '+P.out.f15);
-  APP.fplMan(f).noDct=false; if(!/\bDCT\b/.test(APP.fplBuild(f).out.f15)) o.f.push('pasted DCT not back'); APP.fplMan(f).noDct=true; o.aid=aid; return o; }, r.fid);
+  APP.fplMan(f).noDct=false; if(!/\bDCT\b/.test(APP.fplBuild(f).out.f15)) o.f.push('pasted DCT not back');
+  // v1.50.1: paste, then edit the route on the map -> field 15 follows the route, the other pasted fields stay
+  APP.fplPasteApply(f, `(FPL-PASTE1-VM\n-2/EUFI/M-SDFGRY/S\n-${'LIPS'}1900\n-N0420F250 4551N01220E DCT ${aid} DCT 4519N01158E\n-LIPS0130\n-STS/STATE RMK/PASTED)`);
+  const f7a=APP.fplBuild(f).out.f7; APP.routeInsertAt(f,{id:'',name:'PTC',pos:[45.2,12.0],k:''},3); P=APP.fplBuild(f);
+  if(!P.out.f15.includes('4512N01200E')) o.f.push('map edit not in field 15 '+P.out.f15); if(P.out.f7!==f7a||f7a!=='PASTE1') o.f.push('pasted field 7 lost '+f7a+'/'+P.out.f7);
+  if(!P.warn.some(w=>/modificato sulla mappa/.test(w))) o.f.push('no note on the edited pasted plan');
+  // several areas written together (LIR21AB = R21A + R21B) are one route point
+  const z2=APP.LIB().filter(z=>/^LI-R21[AB]$/.test(z.id)); if(z2.length===2){ APP.fplPasteApply(f,'N0420F250 4551N01220E DCT LIR21AB DCT 4519N01158E'); const R2=APP.routeOf(f); if(!R2.pts.some(p=>p.area&&p.name==='LIR21AB')) o.f.push('LIR21AB not read '+R2.pts.map(p=>p.name)); if(APP.fplBuild(f).warn.some(w=>/LIR21AB/.test(w))) o.f.push('LIR21AB reported as unknown'); }
+  APP.fplPasteApply(f, `N0420F250 4551N01220E DCT ${aid} DCT 4519N01158E`); APP.fplMan(f).noDct=true; o.aid=aid; return o; }, r.fid);
 fail.push(...ps.f);
 await page.evaluate(id=>{ APP.TAB='fpl'; APP.S.fplSel=id; APP.renderAll(); }, r.fid);
 if(!(await page.$(`[data-fplnodct="${r.fid}"]`))) fail.push('no-DCT checkbox hidden on a pasted plan');
