@@ -29,4 +29,11 @@ const txt=execSync('pdftotext b22_gci.pdf -').toString(); if(/Authentication tab
 if(r.pub.includes(r.auth.ramrod)||r.pub.includes(r.auth.sarneg)||/authentication table/i.test(r.pub)) fail.push('auth words in public data');
 const [dj]=await Promise.all([page.waitForEvent('download',{timeout:90000}),page.evaluate(()=>APP.exportJtacPack('ALL'))]); await dj.saveAs('b22_jtac.pdf'); const jt=execSync('pdftotext b22_jtac.pdf -').toString();
 if(!jt.includes('RAMROD '+r.auth.ramrod)||!jt.includes('SARNEG '+r.auth.sarneg)||/Authentication table/i.test(jt)||!/abort code/i.test(jt)) fail.push('JTAC pack authentication'); if(!/RAMROD/.test(txt)) fail.push('GCI pack without RAMROD'); if(/GCI1|Method GCI2/.test(txt)) fail.push('GCI1/GCI2 named in the pack');
+// v1.47.1: event saved before v1.47 (letter table, no SARNEG / authEx) must still export the GCI and JTAC packs
+const old=await page.evaluate(()=>{ const t=APP.S.t; t.auth={on:true,ramrod:t.auth.ramrod,table:{lines:['ABCDEFGHIJKLMNOPQRSTUVWXYZ']},examples:[['12','XX']]}; if(t.gci) t.gci.auth={lines:['ABC']}; t.spins=t.spins.map(x=>/^Authentication: /.test(x)?'Authentication: REQUIRED. Authentication table given at the briefing.':x); APP.S.meta.sarneg=undefined; return true; });
+const [dg2]=await Promise.all([page.waitForEvent('download',{timeout:90000}),page.evaluate(()=>APP.exportGciPack())]); await dg2.saveAs('b22_gci_old.pdf'); const t2=execSync('pdftotext b22_gci_old.pdf -').toString();
+if(!/SARNEG [A-Z]{10}/.test(t2)||/Authentication table/i.test(t2)) fail.push('old event GCI pack');
+const [dj2]=await Promise.all([page.waitForEvent('download',{timeout:90000}),page.evaluate(()=>APP.exportJtacPack('ALL'))]); await dj2.saveAs('b22_jtac_old.pdf'); if(!/SARNEG [A-Z]{10}/.test(execSync('pdftotext b22_jtac_old.pdf -').toString())) fail.push('old event JTAC pack');
+const sp2=await page.evaluate(()=>APP.S.t.spins.filter(x=>/Authentication table/.test(x)).length); if(sp2) fail.push('old SPINS kept');
+const tst=await page.evaluate(()=>[...document.querySelectorAll('.toast,#toast')].map(e=>e.textContent).join(' ')); if(/Errore/.test(tst)) fail.push('toast '+tst);
 console.log(fail.length?'"err": '+fail.join(' | '):'checks ok'); console.log(errs.join('\n')||'no errors'); await b.close();})();
