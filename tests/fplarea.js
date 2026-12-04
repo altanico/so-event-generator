@@ -47,6 +47,14 @@ const ps=await page.evaluate(id=>{ const o={f:[]}, f=APP.S.t.flights.find(x=>x.i
 fail.push(...ps.f);
 await page.evaluate(id=>{ APP.TAB='fpl'; APP.S.fplSel=id; APP.renderAll(); }, r.fid);
 if(!(await page.$(`[data-fplnodct="${r.fid}"]`))) fail.push('no-DCT checkbox hidden on a pasted plan');
+// v1.50.2: a field 15 typed by hand (or pasted before) that no longer matches the map: button "Usa la rotta della mappa"; a map edit replaces it
+await page.evaluate(id=>{ const f=APP.S.t.flights.find(x=>x.id===id); APP.fplPasteUndo(f); APP.fplMan(f).f15='N0420F250 GATE EAST GATE SOUTH ROSKA'; APP.S.fplSel=id; APP.renderAll(); }, r.fid);
+const bm=await page.$(`[data-fpl15map="${r.fid}"]`); if(!bm) fail.push('no "Usa la rotta della mappa" button'); else { await bm.click(); await page.waitForTimeout(200);
+  const st=await page.evaluate(id=>{ const f=APP.S.t.flights.find(x=>x.id===id), P=APP.fplBuild(f); return { man:APP.fplMan(f).f15, f15:P.out.f15, gen:P.sug.f15 }; }, r.fid);
+  if(st.man!=null||st.f15.includes('GATE SOUTH')) fail.push('button did not use the map route '+JSON.stringify(st)); }
+const ed=await page.evaluate(id=>{ const f=APP.S.t.flights.find(x=>x.id===id); APP.fplMan(f).f15='N0420F250 TYPED BY HAND'; APP.routeInsertAt(f,{id:'',name:'PTD',pos:[45.3,12.1],k:''},1); const P=APP.fplBuild(f); return { f15:P.out.f15, warn:P.warn }; }, r.fid);
+if(/TYPED BY HAND/.test(ed.f15)||!ed.f15.includes('4518N01206E')) fail.push('map edit did not replace the typed field 15 '+ed.f15); if(!ed.warn.some(w=>/sostituito dalla rotta/.test(w))) fail.push('no note after replacing the typed field 15');
+
 // point search on another flight: the area is offered and added where the user puts it, deletable
 const g=await page.evaluate(()=>{ const f=APP.S.t.flights.find(x=>!APP.routeHas(x)&&x.task!=='AEW')||APP.S.t.flights[1]; APP.S.fplSel=f.id; APP.TAB='fpl'; APP.renderAll(); return f.id; });
 await page.fill(`[data-fplq="${g}"]`, ps.aid.slice(0,5)); await page.waitForTimeout(200);

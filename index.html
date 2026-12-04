@@ -4365,6 +4365,7 @@ function fplPanelHtml() { const all = fplAll(), f = fplSelF(); if (!f) return ''
       <label style="display:flex;gap:6px;align-items:center;margin:4px 0 0;font-weight:400"><input type="checkbox" id="fploat" style="width:auto" ${fplStore().icao ? 'checked' : ''}> OAT ICAO Format (OAT / GAT nel campo 15 invece di RMK/OAT nel 18)</label>
       <button class="b sm shrink" data-fplreset="${f.id}" ${p.man ? '' : 'disabled'} style="margin-top:4px">Ripristina i campi proposti</button></details>
     ${`<label class="chip" style="margin-top:6px"><input type="checkbox" data-fplnodct="${f.id}" ${(fplMan(f) || {}).noDct ? 'checked' : ''}> Rotta senza DCT</label> <span class="muted" style="font-size:11px">il formato ICAO scrive DCT tra i punti fuori aerovia; alcuni strumenti accettano la rotta senza</span>`}
+    ${(() => { const M = fplMan(f) || {}, nd = x => String(x || '').split(/\s+/).filter(t => t && t !== 'DCT').join(' '); return M.f15 != null && p.sug && nd(M.f15) !== nd(p.sug.f15) && routeHas(f) ? `<div style="margin-top:6px;padding:6px 8px;border:1px solid #f59e0b;background:#fffbeb;border-radius:6px;font-size:12px">Il campo 15 è quello ${M.pasted ? 'incollato' : 'scritto a mano'} e non coincide con la rotta della mappa. <button class="b sm primary" data-fpl15map="${f.id}" style="margin-left:4px">Usa la rotta della mappa</button></div>` : ''; })()}
     ${warn.length ? `<div style="margin-top:6px">${warn.map(x => `<div style="font-size:11.5px;color:#b45309">⚠ ${esc(x)}</div>`).join('')}</div>` : ''}
     <pre style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:8px;font-size:12px;white-space:pre-wrap;margin:6px 0" data-fpltxt="${f.id}">${esc(p.icaoTxt)}</pre>
     ${p.pasted ? '' : `<p class="muted" style="font-size:11px;margin:0 0 6px">Il piano generato è solo un aiuto di base: non controlla prestazioni dell'aereo, livelli, disponibilità delle aerovie, RAD / CDR, SID / STAR. Verificalo e invialo con il tuo strumento di pianificazione, oppure incolla qui sopra un piano fatto altrove.</p>`}
@@ -4855,7 +4856,7 @@ const routeHas = f => routeOf(f).pts.length > 0;
 function routeSync() { if (!S.t || !isFree() || FREE().mis !== 'NAV') return; S.t.airspace.forEach(a => { if (a.type !== 'ROUTE') return; const f = S.t.flights.find(x => x.id === a.flight); if (!f) return;
   const R = routeOf(f), d = ap(f.base), r = ap(f.arr || f.base); a.pts = [d, ...R.pts.map(p => p.pos), r].filter(Boolean).map(p => p.slice()); a.names = [freeCode(f.base), ...R.pts.map(p => p.name), freeCode(f.arr || f.base)]; }); }
 // a pasted plan stays editable on the map (staff 4 Dec): any change of its route rebuilds field 15 from the route, the other pasted fields stay
-function routeSet(f, fn, keep) { if (!f) return; if (!keep) { const M = fplMan(f); if (M && M.pasted && M.f15 != null) { delete M.f15; M.pasted.edited = true; } } fn(routeOf(f)); routeOf(f); routeSync(); freeC2Sync(); save(); renderPanel(); drawMap(); demSoon(); }
+function routeSet(f, fn, keep) { if (!f) return; if (!keep) { const M = fplMan(f); if (M && M.f15 != null) { M.f15Prev = M.f15; delete M.f15; if (M.pasted) M.pasted.edited = true; else M.f15Edited = true; } } /* also a field 15 typed by hand (staff 4 Dec: the map edit wins) */ fn(routeOf(f)); routeOf(f); routeSync(); freeC2Sync(); save(); renderPanel(); drawMap(); demSoon(); }
 const routeEnds = f => { const d = (f.base && ap(f.base)) || geom().front; return [d, ap(f.arr || f.base) || d]; };
 // insert a point where it adds the least distance
 // a new point goes at the end of the route, in the order it is flown (staff 22 Nov); only dragging a leg inserts in the middle
@@ -4942,6 +4943,7 @@ function fplFromRoute(f, s, M, icao) { const R = routeOf(f, s), legs = routeLegs
   const out = {}; Object.keys(sug).forEach(k => { out[k] = M[k] != null && M[k] !== '' ? M[k] : sug[k]; });
   if (M.noDct) out.f15 = String(out.f15).split(/\s+/).filter(x => x !== 'DCT').join(' '); /* also pasted / typed field 15; the text is kept, the flag only filters it (staff 4 Dec) */
   if (!P.length) warn.unshift(`Rotta da creare: ${freeCode(f.base) === freeCode(f.arr || f.base) ? 'clicca sulla mappa o su un punto di navigazione' : 'trascina la linea partenza → arrivo sulla mappa, clicca un punto'} oppure cerca un punto`);
+  if (!M.pasted && M.f15Edited && M.f15 == null) warn.unshift('Rotta modificata sulla mappa: il campo 15 scritto a mano è stato sostituito dalla rotta');
   if (M.pasted) warn.unshift(...(M.pasted.edited ? ['Piano incollato modificato sulla mappa: il campo 15 segue la rotta, gli altri campi restano quelli incollati'] : []), ...(M.pasted.warn || []));
   legs.forEach(L => warn.push(...L.warn)); warn.push(...radWarn(f, legs, P)); if (noAw.length) warn.push(`Tratt${noAw.length > 1 ? 'i' : 'o'} ${noAw.join(', ')} IGAT sotto FL195 in DCT: sotto FL195 la parte GAT IFR va su aerovia (aggiungi i punti dell'aerovia)`);
   if (igat) warn.push('Parte IGAT: valida la rotta con il tool EUROCONTROL (IFPS) prima di inviare il piano');
@@ -5266,8 +5268,9 @@ function facEdit(t, end) {
 }
 document.addEventListener('click', e => { const a = e.target.closest('[data-goto]'); if (!a) return; e.preventDefault(); const el = document.getElementById(a.dataset.goto); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 // flight plans tab (v1.22)
-document.addEventListener('click', e => { const t = e.target.closest('[data-navadd],[data-navrep],[data-rpup],[data-rpdel],[data-fpladd],[data-fplclear],[data-radadd],[data-fplpasteok],[data-fplundo],#faddpt'); if (!t || !S || !FT() || MODE !== 'staff') return;
+document.addEventListener('click', e => { const t = e.target.closest('[data-fpl15map],[data-navadd],[data-navrep],[data-rpup],[data-rpdel],[data-fpladd],[data-fplclear],[data-radadd],[data-fplpasteok],[data-fplundo],#faddpt'); if (!t || !S || !FT() || MODE !== 'staff') return;
   const fp = id => FT().flights.find(x => x.id === id), sel = fplSelF(), d = t.dataset;
+  if (d.fpl15map) { const f = fp(d.fpl15map); if (f) { routeSet(f, () => { }); toast('Campo 15 dalla rotta della mappa'); } return; }
   if (t.id === 'faddpt') { FADD = !FADD; renderPanel(); if (FADD) toast('Clicca sulla mappa o su un punto di navigazione per aggiungerlo alla rotta'); return; }
   if (d.navadd) { if (!sel) return; MAP && MAP.closePopup && MAP.closePopup(); const n = routeOf(sel).pts.length + 1; routeAppend(sel, rpPt(NAV.pts[+d.navadd])); toast(`Aggiunto come punto ${n}`); return; }
   if (d.navrep) { if (!sel) return; const sl = t.parentElement.querySelector('[data-navrepsel]'), k = +(sl ? sl.value : 0); MAP && MAP.closePopup && MAP.closePopup(); routeSet(sel, R => { if (R.pts[k]) R.pts[k] = rpPt(NAV.pts[+d.navrep]); }); toast('Punto sostituito'); return; }
