@@ -6,6 +6,7 @@
   - **Point search**: "Cerca un punto" also finds the Italian reserved areas (AIP identifier, e.g. LIR21AB / R21 → LI-R21A, LI-R21B) for OAT legs; the area is inserted where the user puts it (at its centre, same purple label, written in field 15 + OPAREA/ in field 18). An area added by hand can be deleted and moved like any point; the automatic one is not added twice.
   - **Pasted plans**: an area identifier in the pasted field 15 (e.g. `AGOMO DCT LIR21AB DCT CHI`) is recognised as the area point in that position, not reported as unknown; the automatic insertion does not add it again.
   - Only OAT and only Italian areas (as today). Test.
+- [ ] **"Rotta senza DCT" also for pasted plans** (staff 4 Dec: "se ho un piano incollato, posso togliere i DCT con la flag? al momento mi par di no" – right: v1.49 hides the checkbox when the plan is pasted). Show it for pasted plans too: on, the DCT tokens are removed from the pasted field 15 when the plan is shown / copied / exported (the pasted text is kept, so switching it off gives the DCT back); airways and every other token unchanged. Test.
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
