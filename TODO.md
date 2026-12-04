@@ -2,7 +2,11 @@
 
 ## Next build
 
-(empty)
+- [ ] **Authentication as in the manuals (staff 4 Dec: "il manuale guidacaccia te l'ho mandato, li c'è scritto come fare")** – v1.47 is wrong: its RAMROD (10-letter word, digit → letter) and the "AUTHENTICATE 8-0 → EC" procedure were invented, they are in no manual. From the manuals:
+  - **RAMROD = authentication method GCI2** (Manuale Guidacaccia v5 p. 20, CSAR manual "RAMROD … metodo GCI2"): a table of letter lines given at the briefing; the station that authenticates picks three consecutive letters and gives the 1st and 3rd ("AUTHENTICATE I-S"), the other answers with the letter between ("COME BACK K"), then authenticates back. Example from the manual p. 42: "AUTHENTICATE A, K" – "COME BACK R, AUTHENTICATE B, F" – "COME BACK E, GOOD AUTHENTICATION". So the letter table comes back, **named RAMROD** (not "Authentication table"), with the manual's procedure and example. Method GCI1 not used (staff 19 Nov).
+  - **CAS abort code with the RAMROD** (Manuale CAS v2): the pilot picks a group of 3 letters of the RAMROD; the outer letters (1st and 3rd) are the ABORT CODE, the JTAC / FAC(A) reads them back without saying the middle one; the middle letter is used only at the ABORT, as authentication. Or "ABORT IN THE CLEAR" (training). Remove the digit abort code "ABORT CODE XY (nn)".
+  - **SARNEG** (10-letter word, letter n = digit n) for numbers – stays as in v1.47.
+  - Texts: GCI pack, JTAC pack, CAS brief / 9-line, kneeboard of the CAS flights, SPINS, glossary RAMROD (= GCI2 letter table), switch text. Nothing in the public data. Test.
 
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
