@@ -1391,7 +1391,7 @@ function REL() { // what is pertinent to this event
   };
 }
 const MPSEC = [ // fixed template structure; each item can be switched off (empty section -> NIL)
-  ['Introduction', [['intro', 'Testo introduttivo e background', () => true], ['obj', 'Obiettivi / forze in campo', () => true]]],
+  ['Introduction', [['intro', 'Testo introduttivo', () => true], ['bg', 'Background', () => !(S.mpSec && S.mpSec.intro === false)], ['obj', 'Obiettivi / forze in campo', () => true]]],
   ['Definitions', [['defs', 'Glossario', () => true]]],
   ['Airports', [['apt', 'Aeroporti, ATC e parcheggi', () => true]]],
   ['Airspace', [['asptxt', 'Testo introduttivo', () => true], ['res', 'Spazio aereo riservato', () => true], ['notam', 'NOTAM dell\'esercitazione', () => RES().length > 0], ['bull', 'Bullseye dell\'evento', () => REL().bull], ['aew', 'Track AEW', () => REL().aew], ['aar', 'Track AAR', () => REL().aar],
@@ -3398,15 +3398,29 @@ function capDrawOn(a, add, c) { const sel = MAPWIN === 'cap' && a.ckey === CAPSE
           hd.on('drag', e => { try { hd.setTooltipContent(`Ingresso ${String(ib(e.target.getLatLng())).padStart(3, '0')}°M`); hd.openTooltip(); } catch (er) { } });
           hd.on('dragend', e => capSet(k, { inb: trueOf(ib(e.target.getLatLng())) }));
         } catch (er) { } }
+const mapOv = () => MODE === 'staff' && TAB === 'export' && !isFree() && S && !!S.kind;
+const mapLay = () => (S.mapLay = S.mapLay || {});
+// layers of the Export overview that the event has (staff 4 Dec: "rendi le cose da mostrare selezionabili")
+function mapLayList() { const t = S.t, has = []; const fl = FT();
+  if (RES().length || (S.cor || []).length) has.push(['res', 'Aree riservate']);
+  if (t && t.airspace.some(a => ['TRACK', 'ORBIT', 'ROUTE'].includes(a.type))) has.push(['trk', 'Track AAR / AEW e rotte']);
+  if ((t && t.airspace.some(a => a.type === 'CAP')) || (!t && capList().some(a => a.cap))) has.push(['cap', 'CAP']);
+  if (bullShown()) has.push(['bull', 'Bullseye']);
+  if ((t && (t.threats.length || t.objectives.length)) || (!t && (S.zones || []).length)) has.push(['thr', PROF().sober ? 'Zone e obiettivi' : 'Minacce e obiettivi']);
+  if ((S.cas && REL().cas) || (S.pr && REL().pr) || (S.sar && REL().sar) || (S.aib && REL().aib) || (t && t.airspace.some(a => !['TRACK', 'ORBIT', 'ROUTE', 'CAP', 'BULLSEYE', 'FLOT'].includes(a.type)))) has.push(['ops', 'CAS / CSAR / SAR / AIB e misure']);
+  if ((S.blueBases || []).length || RB().length) has.push(['bases', 'Basi']);
+  if (fl && fl.flights.some(f => routeHas(f))) has.push(['fpl', 'Piani di volo (tracce)']);
+  return has; }
 function drawMap(fit) {
   if (!MAP) return;
   LAYERS.clearLayers();
   const add = l => l.addTo(LAYERS);
   const drag = (m, setter) => { m.on('dragend', e => { const ll = e.target.getLatLng(); setter([+ll.lat.toFixed(5), +ll.lng.toFixed(5)]); casDeconfAll(); save(); renderPanel(); drawMap(); }); return m; };
   const showZones = TAB === 'scenario' || !S.t;
+  const OV = mapOv(), lay = k => !OV || mapLay()[k] !== false; // Export tab: overview of the event only (staff 4 Dec)
   if (!thChosen()) { if ((S.thDraft || []).length) { add(L.polyline(S.thDraft.concat(S.thDraft.length > 2 ? [S.thDraft[0]] : []), { color: '#0f172a', weight: 2, dashArray: '6 4' })); S.thDraft.forEach(p => add(L.circleMarker(p, { radius: 4, color: '#0f172a' }))); }
     if (fit && MAP.setView) MAP.setView([42.3, 12.6], 6); drawNav(); return; } // also clears the navigation points of the previous mission (staff 23 Nov)
-  if (S.aib && REL().aib && TAB === 'aib') for (const sc of S.aib.list) { const G = aibGeom(sc);
+  if (S.aib && REL().aib && (TAB === 'aib' || (OV && lay('ops')))) for (const sc of S.aib.list) { const G = aibGeom(sc);
     add(L.circle(sc.pos, { radius: G.opR * 1000, color: '#b45309', weight: 1, dashArray: '4 6', fill: false })).bindTooltip(`Fire ${sc.id} – operations area ${sc.opR} NM`);
     add(L.polygon(G.risk, { color: '#f59e0b', weight: 1, dashArray: '3 5', fillColor: '#fbbf24', fillOpacity: .12 })).bindTooltip(`Vegetation at risk ${sc.atRisk} ha`);
     add(L.polygon(G.perim, { color: '#7f1d1d', weight: 1, fillColor: '#111827', fillOpacity: .35 })).bindTooltip(`Burned ${sc.burned} ha`);
@@ -3416,7 +3430,7 @@ function drawMap(fit) {
     if (sc.waterH.kind === 'tank') drag(add(L.marker(sc.waterH.pos, { draggable: true, icon: icon('#0ea5e9', 'V', 'Tank', 'circle', 12) })), p => { sc.waterH.pos = p; }).bindTooltip('Vasca elicotteri – trascinabile');
     add(L.marker(G.entry, { icon: icon('#b45309', 'E', `Entry ${sc.id}`, 'circle', 12) })); add(L.marker(G.dos, { icon: icon('#166534', 'D', sc.dos, 'circle', 12) }));
   }
-  if (S.sar && REL().sar && TAB === 'sar') for (const sc of S.sar.list) {
+  if (S.sar && REL().sar && (TAB === 'sar' || (OV && lay('ops')))) for (const sc of S.sar.list) {
     add(L.circle(sc.datum, { radius: sc.R * NMK * 1000, color: '#0369a1', weight: 1, dashArray: '4 6', fill: false }));
     sarAreas(sc).forEach((a, k) => { add(L.polygon(a.poly, { color: '#0369a1', weight: 1.5, fillColor: '#38bdf8', fillOpacity: .06 })).bindTooltip(`Sub-area ${a.id} – ${sarCs(sc, k).split(' (')[0]}`);
       const pt = sarPattern(sc, a, k); (pt.rings || [pt.pts]).forEach(l => add(L.polyline(l, { color: '#0284c7', weight: 1.5 }))); add(L.circleMarker(pt.csp, { radius: 5, color: '#0f172a', weight: 1, fillColor: '#facc15', fillOpacity: 1 })).bindTooltip(`CSP ${a.id}`);
@@ -3427,7 +3441,7 @@ function drawMap(fit) {
     add(L.marker(sc.hosp.pos, { icon: icon('#dc2626', 'H', sc.hosp.name, 'circle', 14) }));
     if (sc.ship) add(L.marker(sc.ship.pos, { icon: icon('#334155', '⛴', sc.ship.name, 'circle', 14) }));
   }
-  if (S.pr && REL().pr && TAB === 'pr') { for (const c of S.pr.csar) {
+  if (S.pr && REL().pr && (TAB === 'pr' || (OV && lay('ops')))) { for (const c of S.pr.csar) {
       if (!c.located) { add(L.circle(c.surv, { radius: 3704, color: '#ea580c', weight: 1.5, dashArray: '6 6', fillOpacity: .06 })).bindTooltip(`${c.id} search area (2 NM)`); const sq = [c.surv]; let p = c.surv, k = 1; for (let i = 0; i < 8; i++) { p = dest(p, (i * 90) % 360, 0.9 * Math.ceil(k / 2)); k++; sq.push(p); } add(L.polyline(sq, { color: '#ea580c', weight: 1.5 })).bindTooltip('Expanding square'); }
       add(L.polyline([c.rv, c.wpIn, c.lz], { color: '#d97706', weight: 3 })).bindTooltip(`${c.id} ingress`); add(L.polyline([c.lz, c.wpOut, c.rv], { color: '#16a34a', weight: 2.5, dashArray: '8 6' })).bindTooltip(`${c.id} egress`);
       add(L.marker(c.surv, { icon: icon('#ea580c', 'S', `${c.id} ${c.cs}`, 'circle', 14) })).bindTooltip(`${c.cs} – isolated personnel`);
@@ -3435,7 +3449,7 @@ function drawMap(fit) {
       add(L.marker(c.sardot.pos, { icon: icon('#7c3aed', '◎', c.sardot.name, 'circle', 14) })).bindTooltip(c.sardot.name); }
     for (const m of S.pr.med) { add(L.polyline([m.poi, m.mtf.pos], { color: '#dc2626', weight: 2, dashArray: '4 6' })).bindTooltip(`${m.id} to ${m.mtf.name}`);
       add(L.marker(m.poi, { icon: icon('#dc2626', '+', `${m.id} ${m.unit}`, 'circle', 14) })).bindTooltip(`MEDEVAC pick-up ${m.unit}`); add(L.marker(m.mtf.pos, { icon: icon('#dc2626', 'H', 'MTF ' + m.mtf.name, 'circle', 14) })); } }
-  if (S.cas && REL().cas && ['cas', 'tailor', 'roster'].includes(TAB)) for (const J of S.cas.jtacs) {
+  if (S.cas && REL().cas && (['cas', 'tailor', 'roster'].includes(TAB) || (OV && lay('ops')))) for (const J of S.cas.jtacs) {
     const VT = TAB === 'cas' ? J.tasks.filter(casVis) : J.tasks; if (TAB === 'cas' && J.tasks.length && !VT.length) continue; // whole sector hidden
     const usedT = new Set(VT.map(T => T.target)), usedIP = new Set(VT.flatMap(T => [T.ip, ...(T.egr && /^IP:/.test(T.egr.to || '') ? [T.egr.to.slice(3)] : [])]));
     add(L.circle(J.echo, { radius: 4000, color: '#f59e0b', weight: 1.5, dashArray: '6 6', fill: false })).bindTooltip(`${J.cs} – CAS sector (ECHO)`);
@@ -3468,17 +3482,17 @@ function drawMap(fit) {
     add(L.marker(bd.redLbl, { interactive: false, icon: L.divIcon({ className: '', html: `<div style="color:#b91c1c;font:700 11px Poppins,sans-serif;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff">RED · ${esc(S.factions.red)}</div>` }) })); } }
   drawRoutes(add); drawNav();
   // bases
-  S.blueBases.forEach(i => { if (AIRPORTS[i] && AIRPORTS[i][3] !== 'EXT') apMarker(add, i, { big: isFree() }); });
-  RB().forEach(i => apMarker(add, i, { red: true }));
+  if (lay('bases')) { S.blueBases.forEach(i => { if (AIRPORTS[i] && AIRPORTS[i][3] !== 'EXT') apMarker(add, i, { big: isFree() }); });
+  RB().forEach(i => apMarker(add, i, { red: true })); }
   if (MODE === 'staff' && !isFree() && TAB === 'scenario' && thChosen() && !ADDMODE && !BEDIT) { const on = new Set([...S.blueBases, ...RB()]); // other aerodromes: faint, click = add as a base of the assets
     Object.keys(AIRPORTS).forEach(k => { if (on.has(k) || AIRPORTS[k][3] === 'EXT') return; const p = ap(k); const m = add(L.marker(p, { icon: L.divIcon({ className: 'apsym apfaint', html: `<div style="opacity:.45">${apSvg(k)}</div>`, iconSize: [22, 22], iconAnchor: [11, 11] }) }));
       m.bindTooltip(`${k} ${AIRPORTS[k][0]} – clic per aggiungerla alle basi degli assetti`); m.on('click', () => basesSet([...(S.blueBases || []), k])); }); }
-  CORS().filter(z => dist(z.axis[0], geom().front) < 400).forEach(z => { const on = (S.cor || []).includes(z.id);
+  CORS().filter(z => dist(z.axis[0], geom().front) < 400 && (!OV || (lay('res') && (S.cor || []).includes(z.id)))).forEach(z => { const on = (S.cor || []).includes(z.id);
     add(L.polygon(z.poly, { color: '#9333EA', weight: on ? 2 : 1, dashArray: '6 4', fillOpacity: on ? .08 : .01, opacity: on ? .9 : .45 })).bindTooltip(`${z.name} · ${corLevels(z)}${on ? ' · IN USO' : ''}`, { sticky: true }).on('click', () => { if (TAB !== 'scenario' || ADDMODE) return; const st = new Set(S.cor || []); st.has(z.id) ? st.delete(z.id) : (st.add(z.id), z.excl && st.delete(z.excl)); S.cor = [...st]; save(); renderPanel(); drawMap(); });
     if (on) add(L.polyline(z.axis, { color: '#7e22ce', weight: 1.5 })); });
   if ((S.thDraft || []).length) { add(L.polyline(S.thDraft.concat(S.thDraft.length > 2 ? [S.thDraft[0]] : []), { color: '#0f172a', weight: 2, dashArray: '6 4' })); S.thDraft.forEach(p => add(L.circleMarker(p, { radius: 4, color: '#0f172a' }))); }
-  if (bullShown()) { const sel = String(S.meta.bullseye || '').toUpperCase(); // all bullseyes of the list (to place areas and threats); the mission one highlighted, the others clickable
-    BUL().forEach(b => { if (b.name === sel) return; const m = add(L.circleMarker(b.pos, { pane: 'bulls', radius: 6, color: '#475569', weight: 2, fillColor: '#e2e8f0', fillOpacity: 1 })).bindTooltip(`◎ ${b.name}${b.ref && b.ref !== '-' ? ' (' + b.ref + ')' : ''} – clic per usarlo come bullseye della missione`, { sticky: true });
+  if (bullShown() && lay('bull')) { const sel = String(S.meta.bullseye || '').toUpperCase(); // all bullseyes of the list (to place areas and threats); the mission one highlighted, the others clickable
+    BUL().forEach(b => { if (b.name === sel || OV) return; const m = add(L.circleMarker(b.pos, { pane: 'bulls', radius: 6, color: '#475569', weight: 2, fillColor: '#e2e8f0', fillOpacity: 1 })).bindTooltip(`◎ ${b.name}${b.ref && b.ref !== '-' ? ' (' + b.ref + ')' : ''} – clic per usarlo come bullseye della missione`, { sticky: true });
       m.on('click', () => { if (ADDMODE) return; setBull(b.name); save(); renderPanel(); drawMap(); toast(`Bullseye della missione: ${b.name}`); }); });
     const bp = bullPos(); add(L.circle(bp, { radius: 18520, color: '#D97706', weight: 1.5, fill: false, interactive: false })); add(L.circle(bp, { radius: 37040, color: '#D97706', weight: 1, dashArray: '4 6', fill: false, interactive: false }));
     add(L.marker(bp, { icon: icon('#f59e0b', '◎', sel, 'circle', 16) })).bindTooltip(`Bullseye della missione: ${sel} – ${fmtLL(bp)}`); }
@@ -3488,19 +3502,20 @@ function drawMap(fit) {
     pl.on('click', () => { if (!ADDMODE) trkToggle(t.id); }); });
   if (theatre().poly && ADDMODE !== 'th:draw' && !isFree()) add(L.polygon(theatre().poly, { color: '#0f172a', weight: 1.5, dashArray: '10 6', fill: false, interactive: false }));
   if ((S.cusDraft || []).length) { add(L.polyline(S.cusDraft.concat(S.cusDraft.length > 2 ? [S.cusDraft[0]] : []), { color: '#db2777', weight: 2, dashArray: '5 4' })); S.cusDraft.forEach(p => add(L.circleMarker(p, { radius: 4, color: '#db2777' }))); }
-  (isFree() ? freeMapZones() : mapZones()).forEach(z => { const r = (S.reserved || []).includes(z.id), col = ZCOL[z.type] || '#475569';
+  (isFree() ? freeMapZones() : mapZones()).forEach(z => { const r = (S.reserved || []).includes(z.id); if (OV && (!r || !lay('res'))) return; const col = ZCOL[z.type] || '#475569';
     const pl = add(L.polygon(z.poly, { color: col, weight: r ? 2 : 1, dashArray: r ? null : '4 4', fillOpacity: r ? .10 : .02, opacity: r ? .9 : .5 }));
     pl.bindTooltip(`${z.name} · ${z.type} · ${z.lower}–${z.upper}${r ? ' · RISERVATA' : ' · clic per riservarla'}`, { sticky: true });
     if (TAB === 'scenario') pl.on('click', e => { if (isFree()) { if (FADD || FPICK) return; const ll = e && e.latlng ? [e.latlng.lat, e.latlng.lng] : centroid(z.poly), zs = LIBF().filter(q => q.poly && pip(ll, q.poly) && freeMapZones().includes(q)).sort((a, b) => zArea(a.poly) - zArea(b.poly)); freeAreaToggle((zs[0] || z).id); freeBuild(); renderAll(); return; } if (ADDMODE) return; const p = e && e.latlng ? [e.latlng.lat, e.latlng.lng] : centroid(z.poly), zs = zonesAt(p), nb = bullNear(p); if (zs.length > 1 || nb) return zonePick(p, zs, nb); resToggle(z.id); }); });
-  if (showZones && !casThrHidden()) S.zones.forEach(z => {
+  if (showZones && !casThrHidden() && lay('thr')) S.zones.forEach(z => {
     const col = z.side === 'BLUE' ? '#3b82f6' : '#ef4444';
     add(L.circle(z.center, { radius: z.r * 1000, color: col, weight: 1.5, dashArray: '6 6', fillOpacity: 0.07 }));
     drag(add(L.marker(z.center, { draggable: true, icon: icon(col, z.cat[0], z.name, 'circle', 16) })), p => z.center = p).bindPopup(() => popupFor('zone', z));
   });
   if (isFree()) drawFreeMap(add);
-  if (!isFree() && (!S.t || TAB === 'scenario')) capList().forEach(a => { if (a.cap) capDrawOn(a, add, '#0284C7'); });
+  if (!isFree() && (!S.t || TAB === 'scenario') && lay('cap')) capList().forEach(a => { if (a.cap) capDrawOn(a, add, '#0284C7'); });
   if (S.t && (TAB !== 'scenario' || isFree())) {
-    for (const a of S.t.airspace) { if (a.type === 'ROUTE' && isFree() && FREE().mis === 'NAV') continue; // simple navigation: the route of the flight plan is the only route
+    for (const a of S.t.airspace) { if (a.type === 'ROUTE' && isFree() && FREE().mis === 'NAV') continue;
+      if (OV && !lay(a.type === 'CAP' ? 'cap' : ['TRACK', 'ORBIT', 'ROUTE'].includes(a.type) ? 'trk' : 'ops')) continue; // simple navigation: the route of the flight plan is the only route
       const c = '#0284C7';
       if (a.type === 'ORBIT' && a.pub) orbitShapes(a).forEach(l => add(L.polyline(l, { color: c, weight: 2, opacity: .8 })));
       if (a.type === 'CAP' && a.cap) capDrawOn(a, add, c);
@@ -3511,12 +3526,12 @@ function drawMap(fit) {
       else if (a.type === 'BULLSEYE') { } // drawn with all the bullseyes of the list
       else add(L.marker(a.pts[0], { icon: icon(c, a.type[0], a.name, 'circle', 14) })).bindTooltip(AST[a.type]);
     }
-    for (const t of (casThrHidden() ? [] : S.t.threats)) {
+    for (const t of (casThrHidden() || !lay('thr') ? [] : S.t.threats)) {
       if (t.r) add(L.circle(t.pos, { radius: t.r * 1000, color: '#ef4444', weight: 1.5, dashArray: t.status === 'AVOID' ? '4 6' : null, fillOpacity: t.status === 'AVOID' ? 0.04 : 0.1 }));
       drag(add(L.marker(t.pos, { draggable: true, icon: icon(t.status === 'AVOID' ? '#b45309' : '#dc2626', t.id.slice(1), `${t.id} ${TT[t.type].short}`, 'diamond', 18) })), p => t.pos = p).bindPopup(() => popupFor('threat', t));
     }
-    for (const o of (casThrHidden() ? [] : S.t.objectives)) { if (o.r) add(L.circle(o.pos, { radius: o.r * 1000, color: '#2563eb', weight: 1.5, dashArray: '5 5', fillOpacity: .08 })); }
-    for (const o of (casThrHidden() ? [] : S.t.objectives)) drag(add(L.marker(o.pos, { draggable: true, icon: icon('#2563eb', o.id.slice(1), `${o.id} ${OBJT[o.type].short}`, 'circle', 18) })), p => o.pos = p).bindPopup(() => popupFor('obj', o));
+    for (const o of (casThrHidden() || !lay('thr') ? [] : S.t.objectives)) { if (o.r) add(L.circle(o.pos, { radius: o.r * 1000, color: '#2563eb', weight: 1.5, dashArray: '5 5', fillOpacity: .08 })); }
+    for (const o of (casThrHidden() || !lay('thr') ? [] : S.t.objectives)) drag(add(L.marker(o.pos, { draggable: true, icon: icon('#2563eb', o.id.slice(1), `${o.id} ${OBJT[o.type].short}`, 'circle', 18) })), p => o.pos = p).bindPopup(() => popupFor('obj', o));
   }
   if (fit) fitMission();
 }
@@ -4119,9 +4134,11 @@ function renderExport() {
   ${KIND() !== 'free' ? `<div class="card"><b>Tipo di evento</b>: ${isInternal() ? (S.kind === 'official' ? 'Evento ufficiale aperto al livello utente: solo i briefing generici ("Mission pack", senza marchi).' : 'Missione con più partecipanti – documenti "Mission pack" senza marchi, non si pubblica.') : isSog() ? `Evento SO HQ di un SOG (${esc(S.org.name || 'VFS')}): il masterplan lo invia il CEO del SOG sul sito ufficiale IVAO Special Operations, l'approvazione è dello staff HQ. Non si pubblica da qui.` : isHq() ? 'Evento SO HQ: il masterplan va inviato sul sito ufficiale IVAO Special Operations, l\'approvazione è dello staff HQ. Non si pubblica da qui.' : 'Evento divisionale (nazionale): pagina pubblica e NOTAM.'}
     ${KIND() === 'official' && LEVEL === 'staff' ? `<div class="row" style="margin-top:6px;align-items:flex-end;flex-wrap:wrap"><div style="flex:0 0 200px"><label>Livello dell'evento</label><select id="evlevel"><option value="division" ${evLevel() === 'division' ? 'selected' : ''}>Evento divisionale</option><option value="hq" ${evLevel() === 'hq' ? 'selected' : ''}>Evento SO HQ</option></select></div>${evLevel() === 'hq' ? `<div style="flex:0 0 200px"><label>Organizzatore</label><select id="orgsel"><option value="">Staff SO della divisione</option><option value="sog" ${isSog() ? 'selected' : ''}>SOG ufficiale IVAO</option></select></div>` : ''}${isSog() ? `<div style="flex:0 0 140px"><label>Nome del SOG</label><input id="orgname" value="${esc(S.org.name || 'VFS')}"></div>` : ''}</div>` : ''}</div>` : ''}
   ${isInternal() ? bookCardHtml() : ''}
+  ${mapLayList().length ? `<div class="card"><b>Mappa – panoramica dell'evento</b> <span class="muted" style="font-size:12px">– solo gli elementi dell'evento; i punti di navigazione sono nascosti in questa scheda</span><div class="chips" style="margin-top:4px">${mapLayList().map(([k, l]) => `<label class="chip"><input type="checkbox" data-maplay="${k}" ${mapLay()[k] !== false ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div></div>` : ''}
   <div class="card"><b>Nome dell'evento</b><div class="row" style="margin-top:4px"><input id="op" value="${esc(S.meta.op)}"><button class="b shrink" id="rop" title="Nome casuale">🎲</button></div></div>
-  <div class="card"><b>PowerPoint</b>
-  <p class="muted" style="margin:4px 0">Il deck generico serve per annunciare l'evento; il briefing richiede la fase 3.</p>
+  <div class="card"><b>Briefing</b>
+  <p class="muted" style="margin:4px 0">Il deck generico serve per annunciare l'evento; il briefing richiede la fase 3. Stesso stile IVAO in PowerPoint e in PDF; il formato vale anche per il GCI pack.</p>
+  <div class="row" style="align-items:center;margin-bottom:6px"><label style="margin:0;flex:0 0 auto">Formato</label><select id="deckfmt" style="flex:0 0 230px"><option value="pptx" ${deckFmt() === 'pptx' ? 'selected' : ''}>PowerPoint (.pptx)</option><option value="pdf" ${deckFmt() === 'pdf' ? 'selected' : ''}>PDF orizzontale</option></select></div>
   <div class="row"><button class="b primary" id="pptgen" ${GEN() ? '' : 'disabled'}>Deck scenario generico</button><button class="b primary" id="pptbrief" ${S.t ? '' : 'disabled'}>Deck briefing missione</button></div>
   <p class="muted" id="pptstatus" style="margin:6px 0 0"></p></div>
   ${GEN() ? aspIssuesHtml() : ''}
@@ -4199,7 +4216,7 @@ function casSnapPub(J) { if (!NAV) return; const inRes = p => RES().some(z => z.
 const icaoLL = p => { const f = (v, w, h) => { const a = Math.abs(v); let d = Math.floor(a), m = Math.round((a - d) * 60); if (m === 60) { d++; m = 0; } return String(d).padStart(w, '0') + String(m).padStart(2, '0') + h; };
   return f(p[0], 2, p[0] >= 0 ? 'N' : 'S') + f(p[1], 3, p[1] >= 0 ? 'E' : 'W'); };
 // field 15 token of a route point: published / valid ident, otherwise coordinates (military gates and long names)
-const fplTok = p => p.id && p.k !== 'G' && /^[A-Z][A-Z0-9]{1,4}$/.test(p.id) ? p.id : icaoLL(p.pos);
+const fplTok = p => p.area ? p.name : p.id && p.k !== 'G' && /^[A-Z][A-Z0-9]{1,4}$/.test(p.id) ? p.id : icaoLL(p.pos);
 const hhmm = min => { min = Math.max(0, Math.round(min)); return String(Math.floor(min / 60) % 100).padStart(2, '0') + String(min % 60).padStart(2, '0'); };
 const fplH = () => { const m = String(S.meta.hHour || '').match(/(\d{1,2})[:.]?(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
 const fplClock = off => { const h = fplH(); return hhmm((((h == null ? 0 : h) + off) % 1440 + 1440) % 1440); };
@@ -4286,7 +4303,15 @@ function fplSuggest(f) { const A = fplAc(f), W = fplWork(f), warn = [], civil = 
 const fplStore = () => (S.fpl = S.fpl || { icao: false, man: {} });
 const fplMan = f => { const m = fplStore().man; if (m[f.id]) return m[f.id]; const k = Object.keys(m).find(k => m[k].cs && m[k].cs === f.cs && !k.startsWith('G-')); if (!k) { const g = !f.generic && m['G-' + f.task]; if (g && g.route && g.route.pts.length && (!g.usedBy || g.usedBy === f.id)) { g.usedBy = f.id; m[f.id] = { cs: f.cs, route: JSON.parse(JSON.stringify(g.route)), fromGeneric: 'G-' + f.task }; return m[f.id]; } return null; } m[f.id] = m[k]; delete m[k]; return m[f.id]; }; // manual edits follow the callsign when the flights are regenerated
 // complete plan: suggestion + manual edits (fields and / or route points dragged on the map)
-function fplBuild(f) { const s = fplSuggest(f); routeOf(f, s); return fplFromRoute(f, s, fplMan(f) || {}, !!fplStore().icao); }
+// OAT work area in Italy written in field 15 (staff 4 Dec: "una cosa nostra", OAT is not handled by IFPS): the area is a route point
+// at its centre, inserted after the first route point inside it (else where it adds the least distance); kept in step with the work areas
+function routeAreaSync(f, s) { const R = routeOf(f, s), W = s.W, want = s.oat && W.kind !== 'ROUTE' && R.pts.some(p => !p.area) ? (W.areas || []).filter(z => z.poly && fplArea(z)) : [];
+  for (let i = R.pts.length - 1; i >= 0; i--) { const p = R.pts[i]; if (p.area && !want.some(z => z.id === p.area)) { R.pts.splice(i, 1); R.legs.splice(i + 1, 1); } }
+  want.forEach(z => { const c = centroid(z.poly), have = R.pts.find(p => p.area === z.id); if (have) { have.pos = c; have.name = fplArea(z); return; }
+    const [d, a] = routeEnds(f), seq = [d, ...R.pts.map(p => p.pos), a]; let at = R.pts.findIndex(p => pip(p.pos, z.poly));
+    if (at >= 0) at++; else { let bc = 1e12; at = 0; for (let i = 0; i < seq.length - 1; i++) { const k = dist(seq[i], c) + dist(c, seq[i + 1]) - dist(seq[i], seq[i + 1]); if (k < bc) { bc = k; at = i; } } }
+    R.pts.splice(at, 0, { id: '', name: fplArea(z), pos: c, k: 'A', area: z.id }); R.legs.splice(at, 0, { ...R.legs[at] }); }); }
+function fplBuild(f) { const s = fplSuggest(f); routeOf(f, s); routeAreaSync(f, s); return fplFromRoute(f, s, fplMan(f) || {}, !!fplStore().icao); }
 // generic flight plans (staff 2 Dec): one plan per role of "Cosa serve" before the participants exist; the real flight of the role takes it over at Adattamento
 const GEN_SKIP = ['TARGET', 'STANDBY', 'ROLEPLAY'], GENF = {};
 document.addEventListener('change', e => { const t = e.target; if (!t.dataset || !t.dataset.genac) return; const v = String(t.value || '').trim(); S.genAc = S.genAc || {}; if (v) S.genAc[t.dataset.genac] = v; else delete S.genAc[t.dataset.genac]; save(); renderPanel(); drawMap(); });
@@ -4318,7 +4343,7 @@ function fplPanelHtml() { const all = fplAll(), f = fplSelF(); if (!f) return ''
   const tot = legs.reduce((m, L) => m + L.nm, 0), mins = Math.round(legs.reduce((m, L) => m + (L.t1 - L.t0), 0));
   const table = `<table style="font-size:12px;margin-top:6px"><tr><th>#</th><th>Da → a</th><th>Tipo</th><th>Quota</th><th>NM</th><th></th></tr>
     ${legs.map((L, i) => `<tr><td>${i + 1}</td><td style="font-size:11.5px">${esc(L.from)} → ${esc(L.to)}</td><td><select data-rl="${f.id}|${i}" data-k="type" title="${esc(LEGT[L.type].d)}" style="padding:2px 4px;min-width:70px;border-left:4px solid ${LEGT[L.type].col}">${Object.keys(LEGT).map(k => `<option ${k === L.type ? 'selected' : ''} title="${esc(LEGT[k].d)}">${k}</option>`).join('')}</select></td><td style="white-space:nowrap">${lvlIn(L, i)}</td><td>${L.nm}</td>
-      <td style="white-space:nowrap">${i < R.pts.length ? `<button class="b sm" data-rpup="${f.id}|${i}" title="Sposta prima" ${i ? '' : 'disabled'} style="padding:1px 5px">↑</button><button class="b sm danger" data-rpdel="${f.id}|${i}" title="Togli il punto ${esc(R.pts[i].name)}" style="padding:1px 5px">✕</button>` : ''}</td></tr>`).join('')}</table>`;
+      <td style="white-space:nowrap">${i < R.pts.length ? `<button class="b sm" data-rpup="${f.id}|${i}" title="Sposta prima" ${i ? '' : 'disabled'} style="padding:1px 5px">↑</button>${R.pts[i].area ? '' : `<button class="b sm danger" data-rpdel="${f.id}|${i}" title="Togli il punto ${esc(R.pts[i].name)}" style="padding:1px 5px">✕</button>`}` : ''}</td></tr>`).join('')}</table>`;
   const warn = p.warn.filter(x => !/^Rotta da creare/.test(x));
   return `${tabs}${cta}
   <div class="card" style="margin-top:6px"><div class="row" style="align-items:baseline"><b style="flex:1">${esc(f.cs)} · ${esc(dep)} → ${esc(arr)}</b><span class="muted" style="font-size:11.5px">${f.size} × ${esc(f.type)} · ${tot} NM · ${hhmm(mins)} · ${esc(p.out.f8)}</span></div>
@@ -4339,6 +4364,7 @@ function fplPanelHtml() { const all = fplAll(), f = fplSelF(); if (!f) return ''
       <label>18 · Altre informazioni</label><textarea data-fpl="${f.id}:f18" style="min-height:40px;font-family:monospace">${esc(p.out.f18)}</textarea>
       <label style="display:flex;gap:6px;align-items:center;margin:4px 0 0;font-weight:400"><input type="checkbox" id="fploat" style="width:auto" ${fplStore().icao ? 'checked' : ''}> OAT ICAO Format (OAT / GAT nel campo 15 invece di RMK/OAT nel 18)</label>
       <button class="b sm shrink" data-fplreset="${f.id}" ${p.man ? '' : 'disabled'} style="margin-top:4px">Ripristina i campi proposti</button></details>
+    ${p.pasted ? '' : `<label class="chip" style="margin-top:6px"><input type="checkbox" data-fplnodct="${f.id}" ${(fplMan(f) || {}).noDct ? 'checked' : ''}> Rotta senza DCT</label> <span class="muted" style="font-size:11px">il formato ICAO scrive DCT tra i punti fuori aerovia; alcuni strumenti accettano la rotta senza</span>`}
     ${warn.length ? `<div style="margin-top:6px">${warn.map(x => `<div style="font-size:11.5px;color:#b45309">⚠ ${esc(x)}</div>`).join('')}</div>` : ''}
     <pre style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:8px;font-size:12px;white-space:pre-wrap;margin:6px 0" data-fpltxt="${f.id}">${esc(p.icaoTxt)}</pre>
     ${p.pasted ? '' : `<p class="muted" style="font-size:11px;margin:0 0 6px">Il piano generato è solo un aiuto di base: non controlla prestazioni dell'aereo, livelli, disponibilità delle aerovie, RAD / CDR, SID / STAR. Verificalo e invialo con il tuo strumento di pianificazione, oppure incolla qui sopra un piano fatto altrove.</p>`}
@@ -4402,7 +4428,7 @@ function navPanelHtml() { const L0 = navLay(), on = !!(S && S.navOn);
     <div class="muted" id="navcount" style="font-size:11.5px;margin-top:4px">${on ? '' : 'Spento.'}</div>
     <div class="muted" style="font-size:11px">Simboli ICAO (Annesso 4). "Punti di interesse FRA" cambia solo il simbolo: un fix che è anche punto FRA diventa un triangolo pieno. Le aerovie si accendono da sole quando una rotta ha un tratto IGAT. Con un piano di volo aperto, clic su un punto → "Aggiungi alla rotta" (rotta vuota o "+ Punti dalla mappa": aggiunto subito).</div></div>`; }
 function drawNav() { if (!MAP || typeof L === 'undefined') return; if (!NAVL) NAVL = L.layerGroup().addTo(MAP); NAVL.clearLayers(); const cnt = document.getElementById('navcount');
-  if (!S || !S.navOn || !NAV || MODE !== 'staff') { if (cnt && S && S.navOn && !NAV) cnt.textContent = 'Dati di navigazione in caricamento…'; return; }
+  if (!S || !S.navOn || !NAV || MODE !== 'staff' || mapOv()) { if (cnt && S && S.navOn && !NAV) cnt.textContent = 'Dati di navigazione in caricamento…'; return; }
   const L0 = navLay(), z = MAP.getZoom ? MAP.getZoom() : 8, bb = MAP.getBounds ? MAP.getBounds() : null, inB = p => !bb || bb.contains(p), add = l => l.addTo(NAVL);
   if (!S.navAwyMan) { const aw = navIgat() ? 1 : 0; if (L0.awy !== aw) { L0.awy = aw; const cb = document.querySelector('[data-navl="awy"]'); if (cb) cb.checked = !!aw; } } // airways: automatic with IGAT legs (staff 22 Nov)
   if (L0.awy && z >= 7) { const G = navGraph(); if (G) for (const [aw, segs] of Object.entries(NAV.awy)) for (const sg of segs) { const ll = sg.map(id => G.pos[id]).filter(Boolean); if (ll.length > 1 && ll.some(inB)) add(L.polyline(ll, { color: '#64748b', weight: 1.2, opacity: .6, interactive: z >= 8 })).bindTooltip(`Aerovia ${aw}`, { sticky: true }); } }
@@ -4429,7 +4455,13 @@ function navPopup(p, f) { const pts = routeOf(f).pts, bs = 'display:flex;align-i
     <button class="b" style="${bs}" data-navadd="${p.i}">Aggiungi come punto ${pts.length + 1}</button>
     ${pts.length ? `<div class="b" style="${bs};padding:0 6px;cursor:default"><button class="b" data-navrep="${p.i}" style="border:0;background:none;padding:6px 2px;font-size:13px;flex:0 0 auto">Sostituisci il punto</button><select data-navrepsel style="width:auto;padding:2px 4px;font-size:12.5px">${pts.map((x, i) => `<option value="${i}" ${i === pts.length - 1 ? 'selected' : ''}>${i + 1} · ${esc(x.name)}</option>`).join('')}</select></div>` : ''}</div>`; }
 // routes on the map: the selected flight editable (legs coloured by type, numbered draggable points, drag a leg to add a point), the other routes thin
-function drawRoutes(add) { const T0 = FT(); if (!T0 || MODE !== 'staff') return; const edit = routeEditOn(), sel = edit ? fplSelF() : null; if (!edit && !isFree()) return;
+function drawRoutes(add) { const T0 = FT(); if (!T0 || MODE !== 'staff') return; const edit = routeEditOn(), sel = edit ? fplSelF() : null;
+  if (mapOv()) { if (mapLay().fpl === false) return; // Export overview: every flight-plan track, not editable
+    T0.flights.forEach(f => { if (!routeHas(f)) return; const legs = routeLegs(f), R = routeOf(f); legs.forEach(lg => add(L.polyline([lg.a, lg.b], { color: LEGT[lg.type].col, weight: 3, opacity: .85, dashArray: lg.oat ? null : '8 5' })).bindTooltip(`${esc(f.cs)} · ${esc(lg.from)} → ${esc(lg.to)} · ${lg.type} · ${legLvlTxt(lg)}`, { sticky: true }));
+      R.pts.forEach(p => { if (p.area) { const z = RES().find(q => q.id === p.area); if (z && z.poly) add(L.polygon(z.poly, { color: '#7c3aed', weight: 3, fillOpacity: .05, interactive: false }));
+          add(L.marker(p.pos, { interactive: false, icon: L.divIcon({ className: '', html: `<div style="background:#7c3aed;color:#fff;border-radius:4px;padding:1px 5px;font:700 10px sans-serif;white-space:nowrap;transform:translate(-50%,-50%);display:inline-block">${esc(p.name)}</div>`, iconSize: [0, 0] }) })); }
+        else add(L.circleMarker(p.pos, { radius: 3, color: '#0f172a', weight: 1, fillColor: '#fff', fillOpacity: 1 })).bindTooltip(`${esc(f.cs)} · ${esc(p.name)}`); }); }); return; }
+  if (!edit && !isFree()) return;
   T0.flights.forEach(f => { if (f === sel) return; const R = routeOf(f); if (!R.pts.length) return; const [d, a] = routeEnds(f);
     add(L.polyline([d, ...R.pts.map(p => p.pos), a], { color: '#475569', weight: 2, opacity: .55, dashArray: '6 5', interactive: false })); });
   if (!sel) return; const f = sel, R = routeOf(f), legs = routeLegs(f), line = [legs[0].a, ...legs.map(L => L.b)];
@@ -4437,7 +4469,9 @@ function drawRoutes(add) { const T0 = FT(); if (!T0 || MODE !== 'staff') return;
     pl.bindTooltip(R.pts.length ? `${esc(f.cs)} · tratto ${i + 1} · ${lg.type} · ${legLvlTxt(lg)} · ${lg.nm} NM · trascinalo per aggiungere un punto` : `${esc(f.cs)} · trascina questa linea per creare la rotta`, { sticky: true });
     legDrag(pl, [lg.a, lg.b], (bi, pos) => routeDrop(f, i, pos)); });
   if (RAD) [['dep', legs[0], 0], ['arr', legs[legs.length - 1], 1]].forEach(([k, Lg, e]) => { if (!Lg.ifr || Lg.oat) return; const r = radPts(f, k); if (!r) return; r.ok.forEach(id => { const q = navRes(id, routeEnds(f)[e]); if (q) add(L.circleMarker(q.pos, { radius: 11, color: '#ea580c', weight: 2, fill: false, dashArray: '3 3', interactive: false })); }); });
-  R.pts.forEach((p, i) => { const m = add(L.marker(p.pos, { draggable: true, icon: L.divIcon({ className: '', html: `<div style="background:#0f172a;color:#fff;border-radius:50%;width:20px;height:20px;line-height:20px;text-align:center;font:700 11px sans-serif;border:2px solid #fff;box-shadow:0 1px 3px #0006">${i + 1}</div>`, iconSize: [20, 20], iconAnchor: [10, 10] }), zIndexOffset: 800 }));
+  R.pts.forEach((p, i) => { if (p.area) { const z = RES().find(q => q.id === p.area); if (z && z.poly) add(L.polygon(z.poly, { color: '#7c3aed', weight: 3, fillOpacity: .06, interactive: false }));
+      add(L.marker(p.pos, { zIndexOffset: 800, icon: L.divIcon({ className: '', html: `<div style="background:#7c3aed;color:#fff;border-radius:4px;padding:1px 6px;font:700 11px sans-serif;white-space:nowrap;border:2px solid #fff;box-shadow:0 1px 3px #0006;transform:translate(-50%,-50%);display:inline-block">${i + 1} · ${esc(p.name)}</div>`, iconSize: [0, 0] }) })).bindTooltip(`${i + 1} · area ${esc(p.name)} – punto della rotta al centro dell'area (OAT, campo 15); si sposta con l'area`); return; }
+    const m = add(L.marker(p.pos, { draggable: true, icon: L.divIcon({ className: '', html: `<div style="background:#0f172a;color:#fff;border-radius:50%;width:20px;height:20px;line-height:20px;text-align:center;font:700 11px sans-serif;border:2px solid #fff;box-shadow:0 1px 3px #0006">${i + 1}</div>`, iconSize: [20, 20], iconAnchor: [10, 10] }), zIndexOffset: 800 }));
     m.bindTooltip(`${i + 1} · ${esc(p.name)} · trascina per spostarlo, doppio clic per toglierlo`);
     m.on('dragend', e => { const ll = e.target.getLatLng(); routeSet(f, RR => { RR.pts[i] = snapPt([+ll.lat.toFixed(5), +ll.lng.toFixed(5)], snapR()); }); });
     m.on('dblclick', () => routeDel(f, i)); });
@@ -4873,11 +4907,11 @@ function fplFromRoute(f, s, M, icao) { const R = routeOf(f, s), legs = routeLegs
   let lastAw = null, lastPlain = false, noDct = false, workDone = false, stayN = 0;
   P.forEach((p, i) => { const a = legs[i], b = legs[i + 1];
     const viaAw = i > 0 && a.ifr && !a.oat && a.lvl > 0 && a.lvl <= 195, aw = viaAw ? awyBetween(P[i - 1], p) : null; if (viaAw && !aw) noAw.push(i + 1);
-    if (aw && aw === lastAw && lastPlain) tok.pop(); else if (!noDct || aw) tok.push(aw || 'DCT'); noDct = false;
+    if (aw && aw === lastAw && lastPlain) tok.pop(); else if (aw) tok.push(aw); else if (!noDct && !M.noDct) tok.push('DCT'); noDct = false; /* M.noDct: route without DCT (staff 4 Dec) */
     let t = fplTok(p); if (b && (lvTok(a) !== lvTok(b) || spdTok(a) !== spdTok(b))) t += '/' + spdTok(b) + lvTok(b); tok.push(t); let plain = !t.includes('/');
     if (b && a.ifr !== b.ifr) { tok.push(b.ifr ? 'IFR' : 'VFR'); plain = false; }
     if (b && icao && a.oat !== b.oat) { tok.push(b.oat ? 'OAT' : 'GAT'); plain = false; }
-    if (!workDone && inWork(p)) { workDone = true; if (a.oat && s.aid) { tok.push(s.aid); noDct = true; plain = false; } else if (!a.oat && a.ifr && stay) { stayN++; tok.push(`STAY${stayN}/${hhmm(stay)}`); noDct = true; plain = false; } }
+    if (!workDone && inWork(p)) { workDone = true; if (a.oat && s.aid && !P.some(q => q.area)) { tok.push(s.aid); noDct = true; plain = false; } else if (!a.oat && a.ifr && stay) { stayN++; tok.push(`STAY${stayN}/${hhmm(stay)}`); noDct = true; plain = false; } }
     lastAw = aw; lastPlain = plain; });
   if (tok[0] === 'OAT' && tok[1] === 'DCT') tok.splice(1, 1); else if (tok[0] === 'DCT') tok.shift();
   const f15 = `${spdTok(legs[0])}${lvTok(legs[0])} ${tok.join(' ') || 'DCT'}`;
@@ -5285,7 +5319,7 @@ document.addEventListener('click', e => { const t = e.target.closest('[data-fpls
   if (t.id === 'fplresetall') { Object.values(fplStore().man).forEach(M => FPLK.forEach(k => delete M[k])); save(); renderPanel(); drawMap(); toast('Campi proposti ripristinati'); return; }
   if (t.id === 'fpldl') download(`${fileBase() || 'event'}_flight_plans.txt`, new Blob([fplTextFile()], { type: 'text/plain' })); });
 document.addEventListener('input', e => { const d = e.target.dataset && e.target.dataset.fpl; if (!d) return; const [id, k] = d.split(':'); fplSet(id, k, e.target.value); fplRefresh(id); });
-document.addEventListener('change', e => { if (e.target.id === 'fploat') { fplStore().icao = e.target.checked; save(); renderPanel(); return; } if (e.target.id === 'navon') { S.navOn = e.target.checked; save(); renderMapTools(); drawNav(); return; } if (e.target.dataset && e.target.dataset.navl) { navLay()[e.target.dataset.navl] = e.target.checked ? 1 : 0; if (e.target.dataset.navl === 'awy') S.navAwyMan = true; save(); drawNav(); return; }
+document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.fplnodct) { const T0 = FT(), f = T0 && T0.flights.find(x => x.id === e.target.dataset.fplnodct); if (f) { routeOf(f); fplMan(f).noDct = e.target.checked; save(); renderPanel(); } return; } if (e.target.id === 'fploat') { fplStore().icao = e.target.checked; save(); renderPanel(); return; } if (e.target.id === 'navon') { S.navOn = e.target.checked; save(); renderMapTools(); drawNav(); return; } if (e.target.dataset && e.target.dataset.navl) { navLay()[e.target.dataset.navl] = e.target.checked ? 1 : 0; if (e.target.dataset.navl === 'awy') S.navAwyMan = true; save(); drawNav(); return; }
   if (e.target.dataset && e.target.dataset.fpl) { renderPanel(); drawMap(); } });
 document.addEventListener('input', e => { if (e.target.id === 'fblue' || e.target.id === 'fred') facEdit(e.target); if (e.target.id === 'zfq') { ZF.q = e.target.value; zfApply(); zfMapLater(); } if (e.target.id === 'zlvlo' || e.target.id === 'zlvhi') lvInput(e.target); });
 document.addEventListener('change', e => {
@@ -5371,6 +5405,8 @@ document.addEventListener('change', e => {
   if (id === 'theatre') { if (!t.value) return; if (t.value === 'CUSTOM' && !S.thCustom) { thDrawStart(); return; } setTheatre(t.value); return; }
   if (id === 'casnothr') { casView().noThr = !t.checked; save(); drawMap(); return; }
   if (t.dataset && t.dataset.gauth) { gciAuth()[t.dataset.gauth] = t.checked; save(); return; }
+  if (t.dataset && t.dataset.maplay) { mapLay()[t.dataset.maplay] = t.checked; save(); drawMap(); return; }
+  if (id === 'deckfmt') { S.meta.deckFmt = t.value; save(); return; }
   if (id === 'authon') { S.meta.auth = t.checked; if (S.t) applyAuth(S.t); save(); renderPanel(); return; }
   if (id === 'bull') { setBull(t.value); save(); renderPanel(); drawMap(); return; }
   if (id === 'fblue' || id === 'fred') { facEdit(t, true); return; }
@@ -5640,30 +5676,38 @@ async function renderMap(mode, opt = {}) {
 /* =====================================================================
    11. POWERPOINT BUILDER (pptxgenjs, 16:9, 10" x 5.625")
    ===================================================================== */
-const K = { BG: '0B1220', PANEL: '131C2E', PANEL2: '1B2740', LINE: '2A3A57', TEXT: 'E5E7EB', MUTED: '94A3B8', BLUE: '3B82F6', BLUEL: '93C5FD', RED: 'EF4444', REDL: 'FCA5A5', AMBER: 'F59E0B', CYAN: '38BDF8' };
-const FONT = 'Arial';
+// IVAO style (staff 4 Dec, mockups approved): IVAO blue #0D2C99 + white, Poppins / Nunito Sans, no logo
+const K = { BG: 'FFFFFF', PANEL: 'F3F5FA', PANEL2: 'EEF2FA', LINE: 'D5DCEA', TEXT: '16203A', MUTED: '5A6684', BLUE: '0D2C99', BLUEL: '0D2C99', RED: 'B91C1C', REDL: 'B91C1C', AMBER: 'B45309', CYAN: '0E7490' };
+const FONT = 'Poppins', HFONT = 'Nunito Sans';
 function deckInit(kind) {
-  const p = new PptxGenJS(); p.layout = 'LAYOUT_16x9';
-  p.title = `${S.meta.op} – ${kind === 'generic' ? 'Scenario overview' : 'Mission briefing'}`; p.author = isInternal() ? 'Mission generator' : 'IVAO SO Mission Generator'; p.company = isInternal() ? 'Training mission' : isSog() ? orgName() : 'IVAO Special Operations (training)';
-  p.theme = { headFontFace: FONT, bodyFontFace: FONT };
-  const footer = `${S.meta.op}  ·  ${kind === 'generic' ? 'SCENARIO OVERVIEW' : 'MISSION BRIEFING'}  ·  Fictional training scenario${isInternal() ? '' : ' – IVAO'}`;
+  const p = deckFmt() === 'pdf' ? new PdfDeck() : new PptxGenJS(); p.layout = 'LAYOUT_16x9';
+  const DOC = { generic: 'Scenario overview', brief: 'Mission briefing', gci: 'GCI pack' }[kind] || 'Briefing';
+  p.title = `${S.meta.op} – ${DOC}`; p.author = isInternal() ? 'Mission generator' : 'IVAO SO Mission Generator'; p.company = isInternal() ? 'Training mission' : isSog() ? orgName() : 'IVAO Special Operations (training)';
+  p.theme = { headFontFace: HFONT, bodyFontFace: FONT };
+  const footer = `${S.meta.op}  ·  ${DOC.toUpperCase()}  ·  Fictional training scenario${isInternal() ? '' : ' – IVAO'}`;
   p.defineSlideMaster({ title: 'CONTENT', background: { color: K.BG }, objects: [
-    { text: { text: 'EXERCISE  ·  EXERCISE  ·  EXERCISE', options: { x: 0, y: 0.06, w: 10, h: 0.22, align: 'center', fontSize: 9, bold: true, color: K.AMBER, fontFace: FONT, charSpacing: 2 } } },
-    { text: { text: footer, options: { x: 0.5, y: 5.27, w: 8, h: 0.25, fontSize: 9, color: K.MUTED, fontFace: FONT } } } ],
-    slideNumber: { x: 9.1, y: 5.27, w: 0.45, h: 0.25, fontSize: 9, color: K.MUTED, fontFace: FONT, align: 'right' } });
-  p.defineSlideMaster({ title: 'COVER', background: { color: '070C17' }, objects: [
-    { text: { text: 'EXERCISE  ·  EXERCISE  ·  EXERCISE', options: { x: 0, y: 0.06, w: 10, h: 0.22, align: 'center', fontSize: 9, bold: true, color: K.AMBER, fontFace: FONT, charSpacing: 2 } } } ] });
+    { text: { text: kind === 'gci' ? 'STAFF AND CONTROLLERS ONLY' : 'EXERCISE  ·  EXERCISE', options: { x: 7.3, y: 0.3, w: 2.2, h: 0.24, align: 'right', fontSize: 8, bold: true, color: kind === 'gci' ? '92400E' : K.MUTED, fontFace: FONT, charSpacing: 1, margin: 0 } } },
+    { line: { x: 0.5, y: 5.2, w: 9, h: 0, line: { color: K.LINE, width: 0.75 } } },
+    { text: { text: footer, options: { x: 0.5, y: 5.26, w: 8, h: 0.25, fontSize: 8.5, color: K.MUTED, fontFace: FONT, margin: 0 } } } ],
+    slideNumber: { x: 9.05, y: 5.26, w: 0.45, h: 0.25, fontSize: 8.5, color: K.MUTED, fontFace: FONT, align: 'right', margin: 0 } });
+  const brand = isInternal() ? 'TRAINING MISSION' : isSog() ? `${orgName().toUpperCase()}\nIVAO SPECIAL OPERATIONS GROUP` : 'IVAO\nSPECIAL OPERATIONS';
+  p.defineSlideMaster({ title: 'COVER', background: { color: K.BG }, objects: [
+    { rect: { x: 0, y: 0, w: 3.45, h: 5.625, fill: { color: K.BLUE } } },
+    { text: { text: brand, options: { x: 0.45, y: 0.5, w: 2.7, h: 0.7, fontSize: 14, bold: true, color: 'FFFFFF', fontFace: HFONT, margin: 0, valign: 'top' } } },
+    { text: { text: 'EXERCISE · FICTIONAL TRAINING SCENARIO', options: { x: 0.45, y: 4.7, w: 2.7, h: 0.3, fontSize: 8.5, color: 'DCE3F5', fontFace: FONT, charSpacing: 1, margin: 0 } } },
+    { line: { x: 0.45, y: 5.05, w: 0.6, h: 0, line: { color: 'FFFFFF', width: 1.5 } } } ] });
   return p;
 }
 function slideT(p, title, sub) {
   const s = p.addSlide({ masterName: 'CONTENT' });
-  s.addText(title, { x: 0.5, y: 0.34, w: 9, h: 0.5, fontSize: 24, bold: true, color: K.TEXT, fontFace: FONT, margin: 0, isTextBox: true });
-  if (sub) s.addText(sub, { x: 0.5, y: 0.82, w: 9, h: 0.28, fontSize: 12, color: K.MUTED, fontFace: FONT, margin: 0, isTextBox: true });
+  s.addText(title, { x: 0.5, y: 0.24, w: 6.7, h: 0.48, fontSize: fitText(title, 6.7, 0.48, 22, 15), bold: true, color: K.TEXT, fontFace: HFONT, margin: 0, valign: 'middle', isTextBox: true });
+  if (sub) s.addText(sub, { x: 0.5, y: 0.72, w: 9, h: 0.26, fontSize: fitText(sub, 9, 0.26, 11, 8), color: K.MUTED, fontFace: FONT, margin: 0, isTextBox: true });
+  s.addShape('line', { x: 0.5, y: 1.04, w: 9, h: 0, line: { color: K.BLUE, width: 2 } });
   return s;
 }
 // text that must fit its box (staff 3 Dec: PowerPoint "shrink on overflow" works only when the text is edited, so the size is chosen here)
 // estimated height in inches of a list of paragraphs at a font size, in a box w inches wide
-const txtH = (items, w, fs, o = {}) => { const cpl = Math.max(8, Math.floor((w - (o.bullet ? 0.25 : 0.1)) * 72 / (fs * (o.mono ? 0.6 : 0.5)))), lh = fs * 1.22 / 72, gap = (o.gap != null ? o.gap : 6) / 72;
+const txtH = (items, w, fs, o = {}) => { const cpl = Math.max(8, Math.floor((w - (o.bullet ? 0.25 : 0.1)) * 72 / (fs * (o.mono ? 0.6 : 0.56)))), lh = fs * 1.22 / 72, gap = (o.gap != null ? o.gap : 6) / 72;
   return items.reduce((h, t) => h + String(t).split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / cpl)), 0) * lh + gap, 0); };
 // font size that fits (fs0 → min); returns { fs, n } with n = how many items fit at that size
 function fitFs(items, w, h, fs0, min = 10, o = {}) { for (let fs = fs0; fs >= min; fs -= 0.5) if (txtH(items, w, fs, o) <= h) return { fs, n: items.length };
@@ -5682,8 +5726,8 @@ function card(s, x, y, w, h, head, body, col, o = {}) {
   if (body) s.addText(body, { x: x + 0.18, y: y + 0.5, w: w - 0.36, h: h - 0.6, fontSize: fitText(body, w - 0.36, h - 0.6, o.size || 12, Math.min(10, o.size || 12)), color: K.TEXT, fontFace: FONT, valign: 'top', margin: 0, isTextBox: true });
 }
 function table(s, head, rows, o) {
-  const hdr = head.map(h => ({ text: h, options: { bold: true, color: K.MUTED, fill: { color: K.PANEL2 }, fontSize: 10.5 } }));
-  const body = rows.map((r, i) => r.map(cell => typeof cell === 'object' ? { text: String(cell.text), options: { fill: { color: i % 2 ? K.BG : K.PANEL }, ...cell.options } } : { text: String(cell ?? ''), options: { fill: { color: i % 2 ? K.BG : K.PANEL } } }));
+  const hdr = head.map(h => ({ text: h, options: { bold: true, color: 'FFFFFF', fill: { color: K.BLUE }, fontSize: (o && o.fontSize) || 10.5 } }));
+  const body = rows.map((r, i) => r.map(cell => typeof cell === 'object' ? { text: String(cell.text), options: { fill: { color: i % 2 ? K.PANEL : K.BG }, ...cell.options } } : { text: String(cell ?? ''), options: { fill: { color: i % 2 ? K.PANEL : K.BG } } }));
   s.addTable([hdr, ...body], { x: 0.5, y: 1.2, w: 9, fontFace: FONT, fontSize: 10.5, color: K.TEXT, border: { type: 'solid', pt: 0.5, color: K.LINE }, margin: [3, 5, 3, 5], valign: 'middle', ...o });
 }
 function addLibSlides(p) {
@@ -5698,18 +5742,20 @@ function addLibSlides(p) {
 }
 function chunk(a, n) { const out = []; for (let i = 0; i < a.length; i += n) out.push(a.slice(i, i + n)); return out.length ? out : [[]]; }
 function cover(p, sub) {
-  const s = p.addSlide({ masterName: 'COVER' }); const th = theatre();
-  s.addText(isInternal() ? 'TRAINING MISSION' : isSog() ? `${(S.org.name || 'VFS').toUpperCase()} · IVAO SPECIAL OPERATIONS GROUP` : 'IVAO SPECIAL OPERATIONS · TRAINING', { x: 0.7, y: 1.0, w: 8.6, h: 0.3, fontSize: 12, color: K.MUTED, bold: true, charSpacing: 3, fontFace: FONT, margin: 0, isTextBox: true });
-  s.addText(S.meta.op, { x: 0.7, y: 1.4, w: 8.6, h: 1.0, fontSize: fitText(S.meta.op, 8.6, 1.0, 40, 20), bold: true, color: 'FFFFFF', fontFace: FONT, margin: 0, isTextBox: true });
-  s.addText(sub, { x: 0.7, y: 2.45, w: 8.6, h: 0.45, fontSize: 20, color: K.AMBER, fontFace: FONT, margin: 0, isTextBox: true });
-  s.addShape('ellipse', { x: 0.72, y: 3.33, w: 0.18, h: 0.18, fill: { color: K.BLUE }, line: { color: K.BLUE } });
-  s.addText(S.factions.blue, { x: 1.0, y: 3.22, w: 3.6, h: 0.4, fontSize: 15, bold: true, color: K.BLUEL, fontFace: FONT, margin: 0, isTextBox: true });
-  s.addShape('ellipse', { x: 4.82, y: 3.33, w: 0.18, h: 0.18, fill: { color: K.RED }, line: { color: K.RED } });
-  s.addText(S.factions.red, { x: 5.1, y: 3.22, w: 4.2, h: 0.4, fontSize: 15, bold: true, color: K.REDL, fontFace: FONT, margin: 0, isTextBox: true });
-  s.addText([{ text: `Theatre: ${th.name}  ·  FIR ${th.fir}`, options: { breakLine: true } },
-    { text: `Date: ${S.meta.date || 'TBD'}  ·  H-hour: ${S.meta.hHour || 'TBD'}  ·  ${revLabel()}` }],
-    { x: 0.7, y: 3.9, w: 8.6, h: 0.6, fontSize: 12, color: K.MUTED, fontFace: FONT, margin: 0, isTextBox: true });
-  s.addText('All factions, units and events are fictional. Real airspace is used for simulation only.', { x: 0.7, y: 4.95, w: 8.6, h: 0.3, fontSize: 10, italic: true, color: '64748B', fontFace: FONT, margin: 0, isTextBox: true });
+  const s = p.addSlide({ masterName: 'COVER' }); const th = theatre(), X = 3.95, CW = 5.55;
+  s.addText(sub.toUpperCase(), { x: X, y: 0.7, w: CW, h: 0.3, fontSize: 11, bold: true, color: K.BLUE, charSpacing: 2, fontFace: FONT, margin: 0, isTextBox: true });
+  s.addText(S.meta.op, { x: X, y: 1.05, w: CW, h: 1.3, fontSize: fitText(S.meta.op, CW, 1.3, 40, 20), bold: true, color: K.TEXT, fontFace: HFONT, margin: 0, valign: 'top', isTextBox: true });
+  s.addText(`Theatre: ${th.name}  ·  FIR ${th.fir}`, { x: X, y: 2.45, w: CW, h: 0.3, fontSize: 13, color: K.MUTED, fontFace: FONT, margin: 0, isTextBox: true });
+  if (!PROF().sober) { s.addShape('ellipse', { x: X, y: 3.0, w: 0.16, h: 0.16, fill: { color: K.BLUE }, line: { color: K.BLUE } });
+    s.addText(S.factions.blue, { x: X + 0.25, y: 2.9, w: 2.5, h: 0.36, fontSize: 13, bold: true, color: K.BLUE, fontFace: FONT, margin: 0, isTextBox: true });
+    s.addShape('ellipse', { x: X + 2.85, y: 3.0, w: 0.16, h: 0.16, fill: { color: K.RED }, line: { color: K.RED } });
+    s.addText(S.factions.red, { x: X + 3.1, y: 2.9, w: 2.45, h: 0.36, fontSize: 13, bold: true, color: K.RED, fontFace: FONT, margin: 0, isTextBox: true }); }
+  s.addShape('line', { x: X, y: 3.85, w: CW, h: 0, line: { color: K.LINE, width: 0.75 } });
+  [['DATE', S.meta.date || 'TBD'], ['H-HOUR', S.meta.hHour || 'TBD'], ['REVISION', revLabel()]].forEach(([a, b], k) => {
+    s.addText(a, { x: X + k * 1.85, y: 3.98, w: 1.75, h: 0.22, fontSize: 8.5, color: K.MUTED, charSpacing: 1, fontFace: FONT, margin: 0, isTextBox: true });
+    s.addText(b, { x: X + k * 1.85, y: 4.2, w: 1.75, h: 0.34, fontSize: fitText(b, 1.75, 0.34, 15, 9), bold: true, color: K.TEXT, fontFace: FONT, margin: 0, isTextBox: true }); });
+  s.addText('All factions, units and events are fictional. Real airspace is used for simulation only.', { x: X, y: 4.9, w: CW, h: 0.3, fontSize: 9, italic: true, color: K.MUTED, fontFace: FONT, margin: 0, isTextBox: true });
+  return s;
 }
 function mapSlide(p, title, sub, img, legend) {
   const s = slideT(p, title, sub);
@@ -5799,7 +5845,7 @@ async function deckBrief() {
   // RED threats
   (t.threats.length ? chunk(t.threats, 8) : []).forEach((rows, i) => {
     s = slideT(p, 'RED threats' + (i ? ' (cont.)' : ''), `Positions as BULLSEYE ${S.meta.bullseye} bearing/range (NM)`);
-    table(s, ['ID', 'Threat', 'BULLS', 'Coordinates', 'Ring / alt', 'Response', 'Status'], rows.map(x => [{ text: x.id, options: { bold: true, color: K.REDL } }, x.name + (x.note ? `\n${x.note}` : ''), bref(x.pos), fmtLL(x.pos), x.r ? `${Math.round(x.r / 1.852)} NM / ${x.alt}` : x.alt, x.resp + (fl(x.flight) ? ` (${fl(x.flight).cs})` : ''), { text: x.status, options: { bold: true, color: x.status === 'AVOID' ? 'FCD34D' : K.REDL } }]), { colW: [0.45, 2.55, 0.75, 1.75, 1.3, 1.4, 0.8], fontSize: 9.5 });
+    table(s, ['ID', 'Threat', 'BULLS', 'Coordinates', 'Ring / alt', 'Response', 'Status'], rows.map(x => [{ text: x.id, options: { bold: true, color: K.REDL } }, x.name + (x.note ? `\n${x.note}` : ''), bref(x.pos), fmtLL(x.pos), x.r ? `${Math.round(x.r / 1.852)} NM / ${x.alt}` : x.alt, x.resp + (fl(x.flight) ? ` (${fl(x.flight).cs})` : ''), { text: x.status, options: { bold: true, color: x.status === 'AVOID' ? K.AMBER : K.REDL } }]), { colW: [0.45, 2.55, 0.75, 1.75, 1.3, 1.4, 0.8], fontSize: 9.5 });
   });
   // Package slides with zoomed map
   for (const k of pk) {
@@ -5878,29 +5924,232 @@ async function deckBrief() {
   table(s, ['Code word', 'Meaning'], t.codewords.map(([w, m]) => [{ text: w, options: { bold: true, color: K.AMBER } }, m]), { colW: [2.5, 6.5], fontSize: 12 });
   // Debrief
   s = p.addSlide({ masterName: 'COVER' });
-  s.addText('Questions?', { x: 0.7, y: 1.6, w: 8.6, h: 0.9, fontSize: 40, bold: true, color: 'FFFFFF', fontFace: FONT, margin: 0, isTextBox: true });
-  s.addText(`Debrief at H+90 · ${S.meta.op}`, { x: 0.7, y: 2.55, w: 8.6, h: 0.5, fontSize: 18, color: K.AMBER, fontFace: FONT, margin: 0, isTextBox: true });
-  s.addText(PROF().sober ? 'Bring your tacview / track logs: timings, procedures followed, comms discipline.' : 'Bring your tacview / track logs: threat engagement, timings, comms discipline.', { x: 0.7, y: 3.2, w: 8.6, h: 0.4, fontSize: 13, color: K.MUTED, fontFace: FONT, margin: 0, isTextBox: true });
+  s.addText('Questions?', { x: 3.95, y: 1.6, w: 5.55, h: 0.9, fontSize: 40, bold: true, color: K.TEXT, fontFace: HFONT, margin: 0, isTextBox: true });
+  s.addText(`Debrief at H+90 · ${S.meta.op}`, { x: 3.95, y: 2.55, w: 5.55, h: 0.5, fontSize: 18, color: K.BLUE, fontFace: FONT, margin: 0, isTextBox: true });
+  s.addText(PROF().sober ? 'Bring your tacview / track logs: timings, procedures followed, comms discipline.' : 'Bring your tacview / track logs: threat engagement, timings, comms discipline.', { x: 3.95, y: 3.2, w: 5.55, h: 0.6, fontSize: 13, color: K.MUTED, fontFace: FONT, margin: 0, isTextBox: true });
   return p;
 }
-async function exportDeck(kind, btn) {
-  if (typeof PptxGenJS === 'undefined') return toast('Libreria PowerPoint non caricata (serve internet)');
-  const st = MODE === 'staff' ? $('#pptstatus') : $('#pubstatus'); btn.disabled = true; if (st) st.textContent = 'Generazione in corso (rendering mappe)…';
+
+// flowing content on briefing slides (headings, paragraphs, bullets, tables that continue on "(cont.)" slides)
+function deckFlow(p) { const X = 0.5, WD = 9, TOP = 1.22, BOT = 5.08; let s = null, y = TOP, title = '', sub = '';
+  const page = cont => { s = slideT(p, cont ? `${title} (cont.)` : title, cont ? '' : sub); y = TOP; };
+  const room = h => { if (!s) page(false); else if (y + h > BOT && y > TOP + 0.01) page(true); };
+  const H = (items, w, fs, o) => txtH(items, w, fs, o) * 1.1;
+  const sz = (o, d) => o && o.size ? o.size + 1.5 : d;
+  const txt = c => String(c && typeof c === 'object' ? (c.t ?? '') : (c ?? ''));
+  return {
+    h1(t, sb) { title = t; sub = sb || ''; page(false); },
+    h5(t) { room(0.8); s.addText(t, { x: X, y, w: WD, h: 0.3, fontSize: 12, bold: true, color: K.BLUE, fontFace: FONT, margin: 0, isTextBox: true }); y += 0.33; },
+    h6(t) { room(0.7); s.addText(t, { x: X, y, w: WD, h: 0.26, fontSize: 10.5, bold: true, color: K.BLUE, fontFace: FONT, margin: 0, isTextBox: true }); y += 0.29; },
+    para(t, o = {}) { const fs = sz(o, 10.5), h = H([t], WD, fs, { gap: 0 }); room(h);
+      s.addText(t, { x: X, y, w: WD, h, fontSize: fs, color: o.color || K.TEXT, italic: !!o.italic, fontFace: FONT, margin: 0, valign: 'top', isTextBox: true }); y += h + 0.08; },
+    bullets(items, o = {}) { const fs = sz(o, 10.5); items.forEach(it => { const h = H([it], WD, fs, { bullet: 1, gap: 0 }); room(h);
+      s.addText([{ text: it, options: { bullet: { indent: 12 } } }], { x: X, y, w: WD, h, fontSize: fs, color: K.TEXT, fontFace: FONT, margin: 0, valign: 'top', isTextBox: true }); y += h + 0.03; }); y += 0.05; },
+    table(cols, rows, o = {}) { const fs = sz(o, 9.5), cw = cols.map(c => c.w * WD);
+      const rh = r => Math.max(0.25, ...r.map((c, i) => H([txt(c)], (cw[i] || 1) - 0.16, fs, { gap: 0 }) + 0.1)), hdrH = rh(cols.map(c => c.h));
+      let chunk = [], ch = 0;
+      const flush = () => { if (!chunk.length) return;
+        const hdr = cols.map(c => ({ text: c.h, options: { bold: true, color: 'FFFFFF', fill: { color: K.BLUE } } }));
+        const body = chunk.map((r, i) => r.map(c => ({ text: txt(c), options: { bold: !!(c && typeof c === 'object' && c.bold), fill: { color: i % 2 ? K.PANEL : K.BG } } })));
+        s.addTable([hdr, ...body], { x: X, y, w: WD, colW: cw, fontFace: FONT, fontSize: fs, color: K.TEXT, border: { type: 'solid', pt: 0.5, color: K.LINE }, margin: [3, 5, 3, 5], valign: 'top' });
+        y += hdrH + ch + 0.14; chunk = []; ch = 0; };
+      room(hdrH + (rows.length ? rh(rows[0]) : 0));
+      rows.forEach(r => { const h = rh(r); if (y + hdrH + ch + h > BOT && chunk.length) { flush(); page(true); } chunk.push(r); ch += h; });
+      flush(); } };
+}
+// GCI pack positions: only the C2 rows of this event (staff 4 Dec), frequency never invented (TBC)
+function gciPositions(t) { const st = c => /aircrew/.test(c.controller || '') ? 'Airborne C2 (aircrew)' : /not staffed/.test(c.controller || '') || !c.controller ? '— not staffed —' : 'Assigned';
+  return (t.c2 || []).map(c => { const m = /\(([A-Z0-9]+_[A-Z0-9_]+)\)/.exec(c.role || ''); return [{ t: m ? m[1] : (c.cs || ''), bold: true }, c.cs || '', c.freq || 'TBC', (c.role || '').replace(/\s*\([A-Z0-9_]+\)\s*$/, ''), st(c)]; }); }
+// type of control worked out from the mission, flight by flight (Manuale Guidacaccia v5 p. 16-17; staff 4 Dec: no legend)
+function gciControl(t) { const fls = (t.flights && t.flights.length ? t.flights : ((genT() || {}).flights || [])), c2 = t.c2 || [];
+  const gci = (c2.find(c => /GCI|CRC/.test(c.role || '')) || {}).cs || (t.gci && t.gci.ctl) || 'GCI', aew = (c2.find(c => /AEW/.test(c.role || '')) || {}).cs;
+  const has = k => fls.some(f => f.task === k), caps = Math.max((t.caps || []).length, (t.airspace || []).filter(a => a.type === 'CAP').length, fls.filter(f => f.task === 'DCA').length);
+  const multi = caps > 1 || (caps >= 1 && ['QRA', 'OCA', 'ESCORT', 'SEAD', 'STRIKE'].some(has)), rows = [];
+  fls.forEach(f => { const nm = `${f.csAll || f.cs} – ${ROLES[f.task] || f.task}`;
+    if (f.task === 'QRA') rows.push([nm, 'CLOSE CONTROL', `From the scramble until TALLY / JUDY (${gci}); then loose control${multi ? ', BULLSEYE format,' : ''} for the identification and the escort`]);
+    else if (f.task === 'SMI' || f.task === 'LOWSLOW') rows.push([nm, 'CLOSE CONTROL', `Low-level intercept with speed and altitude offset until TALLY / JUDY (${gci})`]);
+    else if (f.task === 'DCA') { const cap = (t.caps || []).find(c => c.cs === f.cs); rows.push([nm + (cap ? ` – ${/^CAP\b/.test(cap.name) ? cap.name : 'CAP ' + cap.name}` : ''), multi ? 'LOOSE CONTROL – BULLSEYE' : 'LOOSE CONTROL – BRAA',
+      `${multi ? 'Several CAPs / assets: picture in BULLSEYE format' : 'Single CAP: picture in BRAA format'}; COMMIT on the assigned tracks (${aew || gci})${multi ? '; BRAA on request or for a new close threat' : ''}`]); }
+    else if (['OCA', 'ESCORT', 'SEAD', 'STRIKE'].includes(f.task)) rows.push([nm, 'BROADCAST CONTROL', `Package: picture in BULLSEYE format, the fighters choose targets and tactics (${aew || gci})`]);
+    else if (f.task === 'RECEIVER') { const cd = t.aar && (t.aar.cards || []).find(c => (c.receivers || []).includes(f.cs)), rv = cd ? cd.rv : 'A';
+      rows.push([nm, rv === 'A' ? 'CLOSE CONTROL' : 'LOOSE CONTROL', rv === 'A' ? `RV ALPHA: vectors to 1 NM behind the tanker${cd ? ' ' + cd.tanker : ''} until VISUAL (${gci})` : `${String(RV_EN[rv] || 'RV ' + rv).replace(/ \(.*$/, '')}: traffic information and tanker position until VISUAL (${gci})`]); } });
+  return rows; }
+// GCI / QRA pack in the briefing format (staff 4 Dec): PowerPoint or landscape PDF, fillable [....] fields in the PDF
+async function deckGci() {
+  const t = S.t, G = t.gci, p = deckInit('gci'), F = deckFlow(p); authFix(t);
+  cover(p, 'GCI pack');
+  const kv = rows => F.table([{ h: 'Item', w: .24 }, { h: 'Content', w: .76 }], rows.map(([a, b]) => [{ t: a, bold: true }, b]), { size: 8 });
+  const dlg = rows => F.table([{ h: 'Station', w: .24 }, { h: 'Transmission', w: .76 }], rows.map(([a, b]) => [{ t: a, bold: true }, b]), { size: 7.5 });
+  F.h1('Controllers and type of control', `Controlling agency: ${G.ctl} – primary frequency ${G.ctlFreq || 'TBC'}`);
+  F.h6('Positions of this event');
+  F.table([{ h: 'Position', w: .19 }, { h: 'Callsign', w: .15 }, { h: 'Frequency', w: .11 }, { h: 'Role', w: .37 }, { h: 'Staffed', w: .18 }], gciPositions(t), { size: 8 });
+  F.para('GCI positions give no ATC service: civil traffic entering the areas is separated from the exercise by level limits, area limits or stopping the activity.', { size: 8, color: K.MUTED });
+  const ctl = gciControl(t); if (ctl.length) { F.h6('Type of control for this mission');
+    F.table([{ h: 'Flight / task', w: .3 }, { h: 'Control', w: .22 }, { h: 'When', w: .48 }], ctl.map(r => [{ t: r[0], bold: true }, r[1], r[2]]), { size: 8 }); }
+  F.para(`Fields shown as ${BLANK} are filled live by the controller (exit gate, vectors, levels, channels / frequencies, codes): fillable fields in the PDF, type over them in PowerPoint.`, { size: 7.5, italic: true, color: K.MUTED });
+  if (G.scr.length) { F.h1('QRA scrambles');
+    for (const q of G.scr) { F.h5(`${q.id} – ${q.csAll}${q.cap ? ' (from the CAP)' : ` – ${q.base} ${q.wing}`}${q.smi ? ' – SLOW MOVER (SMI)' : ''}`);
+      if (q.smi) F.para('Slow mover interception: the target flies below the fighters\' minimum speed. Fighters intercept with speed and altitude offset (S-turns / wide orbits, no low-speed trail) and hand over the close identification, the visual signals and the escort to the SMI helicopter; keep the helicopter and the fighters separated by altitude.', { size: 8 });
+      kv([['Reason', q.reason], ['Task', `${SCR_TASK[q.task]}${q.land ? ' at ' + q.land : ''}${q.sec ? '; secondary task: ' + q.sec : ''}`], ['Target', `${q.threat}${q.role ? ' – flown by ' + q.role : ''}; squawk ${q.sq}`],
+        ['Planning (staff only)', `${q.distNm} NM / ${q.brg}° from ${q.base || 'the CAP'}; expected exit gate ${q.gate}. Order H+${q.times.order}, airborne H+${q.times.airborne}, intercept ≈ H+${q.times.intercept}, end ≈ H+${q.times.end}.`],
+        ...(q.msgGround ? [['Ground alert message', q.msgGround]] : []), ['Scramble order', q.msg]]); } }
+  if (G.injects.length) { F.h1('Staff injects (timeline)'); F.table([{ h: 'Time', w: .1 }, { h: 'From / to', w: .26 }, { h: 'Inject', w: .64 }], G.injects.map(r => [{ t: r[0], bold: true }, r[1], r[2]]), { size: 8 }); }
+  if (G.scr.length) { F.h1('Target briefs (role players)');
+    for (const q of G.scr) { F.h5(`${q.threat} – ${q.role || 'role player'}${q.smi ? ' (slow mover)' : ''}`); F.bullets([`Scenario: ${q.reason}. ${q.tgt}`, ...(q.smi ? ['Fly 90–120 KIAS, 1000–3000 ft AMSL, constant heading; the fighters will pass several times, the helicopter will join on your left.'] : []), `Squawk ${q.sq}. Route and level: ${BLANK} (given at the briefing).`, 'Answer the interceptors\' visual signals (VIS) and, if briefed, the calls on guard 121.500. Never manoeuvre aggressively; keep at least 1000 ft from the interceptors until they are visual.', `Expected outcome: ${SCR_TASK[q.task]}${q.land ? ' at ' + q.land : ''}.`], { size: 8.5 }); }
+    F.h1('Interception signals and VID');
+    F.h6('ICAO interception signals (Doc 7300) – intercepting aircraft');
+    F.table([{ h: 'VIS', w: .1 }, { h: 'Meaning', w: .9 }], [['1', 'You have been intercepted. Follow me.'], ['2', 'You may proceed.'], ['3', 'Land at this aerodrome.']], { size: 8 });
+    F.h6('Signals of the intercepted aircraft');
+    F.table([{ h: 'VIS', w: .1 }, { h: 'Meaning', w: .9 }], [['4', 'The aerodrome you have designated is inadequate.'], ['5', 'Cannot comply.'], ['6', 'In distress.']], { size: 8 });
+    F.h6('Radio phrases (each said twice)');
+    F.table([{ h: 'Interceptor', w: .25 }, { h: 'Meaning', w: .25 }, { h: 'Intercepted', w: .25 }, { h: 'Meaning', w: .25 }], [['CALL SIGN', 'What is your call sign?', 'CALL SIGN (call sign)', 'My call sign is …'], ['FOLLOW', 'Follow me', 'WILCO', 'Understood, will comply'], ['DESCEND', 'Descend for landing', 'CAN NOT', 'Unable to comply'], ['YOU LAND', 'Land at this aerodrome', 'REPEAT', 'Repeat your instruction'], ['PROCEED', 'You may proceed', 'AM LOST', 'Position unknown'], ['', '', 'MAYDAY', 'I am in distress'], ['', '', 'LAND (place)', 'I request to land at (place)'], ['', '', 'DESCEND', 'I request descent']], { size: 7.5 });
+    F.h6('VID report – order of the data'); F.bullets(['1. Aircraft type', '2. Colours and / or markings', '3. Heading', '4. Flight level', '5. Speed', '6. Weapons on board and configuration (military aircraft)', '7. Registration'], { size: 8 }); }
+  if (G.card) { F.h1('GCI briefing card'); F.table([{ h: '', w: .26 }, { h: 'BLUE', w: .37 }, { h: 'RED / TARGET', w: .37 }], G.card.map(r => [{ t: r[0], bold: true }, r[1], r[2]]), { size: 7.5 }); }
+  if (G.blocks || G.kill.length) { F.h1('Blocks, kill criteria and regeneration'); if (G.blocks) F.para(`BLUE block ${G.blocks.blue}, RED block ${G.blocks.red}. ${G.blocks.note} Example: "${G.ctl}, BLUE BLOCK ${G.blocks.blue.replace('–', '-')}, RED BLOCK ${G.blocks.red.replace('–', '-')}, REPORT READY FOR ALPHA CHECK".`, { size: 8.5 }); if (G.kill.length) F.bullets(G.kill, { size: 8.5 }); }
+  F.h1('Authentication');
+  if (t.auth && t.auth.on) authPdf(authFix(t), F.h6, F.table, F.para, Object.assign({ abort: false }, gciAuth())); else F.para('Authentication NOT REQUIRED for this event.');
+  if (t.caps && t.caps.length) { F.h1('CAPs'); F.table([{ h: 'CAP', w: .16 }, { h: 'Flight', w: .12 }, { h: 'Type', w: .14 }, { h: 'Anchor', w: .24 }, { h: 'Inbound / leg / turn', w: .2 }, { h: 'Levels', w: .14 }], t.caps.map(c => [{ t: c.name, bold: true }, c.cs, c.type, c.anchor, `${String(c.inbound).padStart(3, '0')}°M / ${c.leg} NM / ${c.turn}`, c.alt]), { size: 8 }); }
+  // only the checklists of what the event has (staff 3 Dec)
+  const ckI = t.flights.some(f => ['QRA', 'SMI', 'TARGET'].includes(f.task) || f.launch) || (G.scr || []).length > 0, ckC = (t.caps || []).length > 0 || t.airspace.some(a => a.type === 'CAP'),
+    ckA = t.flights.some(f => ['AAR', 'HAAR'].includes(f.task)) || t.airspace.some(a => a.type === 'TRACK' || a.aar);
+  if (ckI || ckC || ckA) { F.h1('Control checklists');
+    if (ckI) { F.h5('Air interception'); F.bullets(G.checklists.intercept.map((x, k) => `${k + 1}. ${x}`), { size: 8.5 }); } if (ckC) { F.h5('CAP control'); F.bullets(G.checklists.cap.map((x, k) => `${k + 1}. ${x}`), { size: 8.5 }); } if (ckA) { F.h5('AAR control'); F.bullets(G.checklists.aar.map((x, k) => `${k + 1}. ${x}`), { size: 8.5 }); } }
+  if (G.ph.length) { F.h1('Phraseology with the event callsigns'); for (const [title, rows] of G.ph) { F.h6(title); dlg(rows); } }
+  return p;
+}
+
+/* =====================================================================
+   11b. THE SAME DECK AS A LANDSCAPE PDF (staff 4 Dec: briefings in PowerPoint or PDF, one IVAO style)
+   PdfDeck records the PptxGenJS calls the decks make (addSlide / addText / addShape / addTable / addImage)
+   and draws them with pdf-lib on 16:9 pages (A4 width). addField = a fillable PDF field
+   (in PowerPoint the same call gives an editable text box).
+   ===================================================================== */
+const deckFmt = () => (S && S.meta && S.meta.deckFmt === 'pdf') ? 'pdf' : 'pptx';
+class PdfDeck {
+  constructor() { this.isPdf = true; this.slides = []; this.masters = {}; this.layout = 'LAYOUT_16x9'; this.theme = {}; }
+  defineSlideMaster(m) { this.masters[m.title] = m; }
+  addSlide(o) { const s = new PdfSlide(this.masters[(o || {}).masterName]); this.slides.push(s); return s; }
+}
+class PdfSlide {
+  constructor(m) { this.master = m; this.ops = []; }
+  addText(t, o) { this.ops.push({ k: 'text', t, o: { ...(o || {}) } }); return this; }
+  addShape(type, o) { this.ops.push({ k: 'shape', type, o: { ...(o || {}) } }); return this; }
+  addTable(rows, o) { this.ops.push({ k: 'table', rows, o: { ...(o || {}) } }); return this; }
+  addImage(o) { this.ops.push({ k: 'image', o: { ...(o || {}) } }); return this; }
+  addNotes() { return this; }
+  addField(o) { this.ops.push({ k: 'field', o: { ...(o || {}) } }); return this; }
+}
+// editable field: fillable in the PDF, a dotted editable text box in PowerPoint
+function deckField(s, o) { if (s.addField) return s.addField(o);
+  s.addText(o.value || '', { x: o.x, y: o.y, w: o.w, h: o.h, fontSize: o.fontSize || 11, color: K.BLUE, fontFace: FONT, margin: 2, valign: 'middle', line: { color: K.BLUE, width: 0.75, dashType: 'sysDot' }, isTextBox: true }); }
+async function pdfDeckSave(deck) {
+  const { PDFDocument, rgb, StandardFonts } = PDFLib, pdf = await PDFDocument.create(), assets = await mpAssets(), F = {};
+  if (assets.fonts && window.fontkit) { pdf.registerFontkit(window.fontkit); for (const k of ['reg', 'bold', 'ital', 'xb']) F[k] = await pdf.embedFont(assets.fonts[k], { subset: false }); }
+  else { F.reg = await pdf.embedFont(StandardFonts.Helvetica); F.bold = await pdf.embedFont(StandardFonts.HelveticaBold); F.ital = await pdf.embedFont(StandardFonts.HelveticaOblique); F.xb = F.bold; }
+  F.mono = await pdf.embedFont(StandardFonts.Courier); F.monoB = await pdf.embedFont(StandardFonts.CourierBold);
+  pdf.setTitle(deck.title || ''); pdf.setAuthor(deck.author || ''); pdf.setCreator('IVAO SO Mission Generator');
+  const PW = 842, PH = 473.625, U = PW / 10, PT = U / 72; // 1 inch = U points; 1 point of the 10-inch slide = PT points
+  const CS = new Map(), charset = f => { if (!CS.has(f)) CS.set(f, new Set(f.getCharacterSet())); return CS.get(f); };
+  const clean = (txt, f) => { const set = charset(f); return [...String(txt ?? '').replace(/→/g, '->').replace(/◎\s?/g, '').replace(/[   ]/g, ' ')]
+    .map(ch => set.has(ch.codePointAt(0)) ? ch : ({ '–': '-', '—': '-', '·': '-', '×': 'x', '°': ' deg', '“': '"', '”': '"', '’': "'", '•': '-', '■': '-', '◆': '-' }[ch] ?? '')).join(''); };
+  const col = h => { h = String(h || '000000').replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); const n = parseInt(h.slice(0, 6), 16) || 0; return rgb((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255); };
+  const fontOf = st => /courier|mono/i.test(st.fontFace || '') ? (st.bold ? F.monoB : F.mono) : st.bold ? (/nunito/i.test(st.fontFace || '') ? F.xb : F.bold) : st.italic ? F.ital : F.reg;
+  const W = (txt, st) => { const f = fontOf(st); return f.widthOfTextAtSize(clean(txt, f), st.fontSize * PT); };
+  const STK = ['fontSize', 'bold', 'italic', 'color', 'fontFace'];
+  const paras = (t, o) => { const base = { fontSize: o.fontSize || 18, bold: !!o.bold, italic: !!o.italic, color: o.color || '000000', fontFace: o.fontFace };
+    const out = [], np = () => ({ runs: [], bullet: o.bullet, align: o.align, after: o.paraSpaceAfter || 0 }); let cur = np();
+    const push = () => { out.push(cur); cur = np(); };
+    (Array.isArray(t) ? t : [{ text: t }]).forEach(r => { const ro = (r && r.options) || {}, st = { ...base }; STK.forEach(k => { if (ro[k] != null) st[k] = ro[k]; });
+      if (ro.bullet != null) cur.bullet = ro.bullet; if (ro.align) cur.align = ro.align; if (ro.paraSpaceAfter != null) cur.after = ro.paraSpaceAfter;
+      String((r && r.text) ?? '').split('\n').forEach((piece, i) => { if (i) push(); cur.runs.push({ text: piece, st }); });
+      if (ro.breakLine) push(); });
+    if (cur.runs.length) push(); return out.map(p => (p.runs.length ? p : { ...p, runs: [{ text: '', st: base }] })); };
+  const wrap = (p, width) => { const lines = []; let ln = { segs: [], w: 0, size: 0 };
+    const nl = () => { while (ln.segs.length && /^\s+$/.test(ln.segs[ln.segs.length - 1].text)) ln.w -= ln.segs.pop().w; lines.push(ln); ln = { segs: [], w: 0, size: 0 }; };
+    for (const r of p.runs) { ln.size = Math.max(ln.size, r.st.fontSize); const toks = r.text.split(/(\s+)/).filter(x => x !== '');
+      for (let tk of toks) { let w = W(tk, r.st);
+        if (/^\s+$/.test(tk)) { if (!ln.segs.length) continue; ln.segs.push({ text: tk, st: r.st, w }); ln.w += w; continue; }
+        if (ln.w + w > width && ln.segs.length) nl();
+        while (w > width && tk.length > 1) { let k = tk.length - 1; while (k > 1 && W(tk.slice(0, k), r.st) > width - ln.w) k--; const part = tk.slice(0, k); ln.segs.push({ text: part, st: r.st, w: W(part, r.st) }); ln.size = Math.max(ln.size, r.st.fontSize); nl(); tk = tk.slice(k); w = W(tk, r.st); }
+        ln.segs.push({ text: tk, st: r.st, w }); ln.w += w; ln.size = Math.max(ln.size, r.st.fontSize); } }
+    if (ln.segs.length || !lines.length) { if (!ln.size) ln.size = (p.runs[0] && p.runs[0].st.fontSize) || 12; nl(); }
+    return lines; };
+  const LH = 1.2; let field = null;
+  const block = (t, o, width) => { const ind = 16 * PT; return paras(t, o).map(p => { const bi = p.bullet ? ((p.bullet.indent || 14) * PT + 2) : 0; return { p, bi, lines: wrap(p, Math.max(10, width - bi)) }; }); };
+  const blockH = b => b.reduce((h, q, i) => h + q.lines.reduce((a, l) => a + l.size * PT * LH, 0) + (i < b.length - 1 ? q.p.after * PT : 0), 0);
+  const drawBlock = (pg, b, x, w, yTop) => { let cy = yTop;
+    b.forEach(q => { q.lines.forEach((l, li) => { const s = l.size * PT, base = cy + s * 0.95; let lx = x + q.bi;
+        if (q.p.align === 'center') lx = x + (w - l.w) / 2; else if (q.p.align === 'right') lx = x + w - l.w;
+        if (q.p.bullet && li === 0) pg.drawText(clean('•', F.reg) || '-', { x: x, y: PH - base, size: s, font: F.reg, color: col(l.segs[0] ? l.segs[0].st.color : '000000') });
+        l.segs.forEach(sg => { const f = fontOf(sg.st), sz = sg.st.fontSize * PT;
+          if (sg.text.includes(BLANK)) { let cx = lx; sg.text.split(BLANK).forEach((part, k) => { if (k) { const bw = f.widthOfTextAtSize(clean(BLANK, f), sz); field(pg, { x: cx / U, y: (base - sz * 0.9) / U, w: bw / U, h: sz * 1.2 / U, fontSize: sg.st.fontSize, name: 'blank' }); cx += bw; }
+              const tx = clean(part, f); if (tx.trim()) pg.drawText(tx, { x: cx, y: PH - base, size: sz, font: f, color: col(sg.st.color) }); cx += f.widthOfTextAtSize(tx, sz); }); }
+          else if (/^■/.test(sg.text)) pg.drawRectangle({ x: lx, y: PH - base - sz * 0.05, width: sz * 0.7, height: sz * 0.7, color: col(sg.st.color) });
+          else { const tx = clean(sg.text, f); if (tx.trim()) pg.drawText(tx, { x: lx, y: PH - base, size: sz, font: f, color: col(sg.st.color) }); } lx += sg.w; });
+        cy += s * LH; }); cy += q.p.after * PT; }); };
+  const mg = (m, def) => { if (Array.isArray(m)) return { t: m[0] * PT, r: m[1] * PT, b: m[2] * PT, l: m[3] * PT }; const v = (m == null ? def : m) * PT; return { t: v, r: v, b: v, l: v }; };
+  const rr = (pg, x, y, w, h, r, o) => { r = Math.min(r, w / 2, h / 2); const d = `M ${r} 0 L ${w - r} 0 Q ${w} 0 ${w} ${r} L ${w} ${h - r} Q ${w} ${h} ${w - r} ${h} L ${r} ${h} Q 0 ${h} 0 ${h - r} L 0 ${r} Q 0 0 ${r} 0 Z`; pg.drawSvgPath(d, { x, y: PH - y, ...o }); };
+  const shape = (pg, type, o) => { const x = (o.x || 0) * U, y = (o.y || 0) * U, w = (o.w || 0) * U, h = (o.h || 0) * U, ln = o.line || {}, fill = o.fill && o.fill.color ? col(o.fill.color) : undefined;
+    const bo = ln.color ? { borderColor: col(ln.color), borderWidth: (ln.width || 0.75) * PT } : {};
+    if (type === 'line') pg.drawLine({ start: { x, y: PH - y }, end: { x: x + w, y: PH - y - h }, thickness: (ln.width || 1) * PT, color: col(ln.color || '000000'), ...(ln.dashType && ln.dashType !== 'solid' ? { dashArray: [3, 3] } : {}) });
+    else if (type === 'ellipse') pg.drawEllipse({ x: x + w / 2, y: PH - y - h / 2, xScale: w / 2, yScale: h / 2, ...(fill ? { color: fill } : {}), ...bo });
+    else if (type === 'roundRect') rr(pg, x, y, w, h, (o.rectRadius || 0.08) * U, { ...(fill ? { color: fill } : {}), ...bo });
+    else pg.drawRectangle({ x, y: PH - y - h, width: w, height: h, ...(fill ? { color: fill } : {}), ...bo }); };
+  const text = (pg, t, o) => { const x = (o.x || 0) * U, y = (o.y || 0) * U, w = (o.w || 9) * U, h = (o.h || 0.5) * U, m = mg(o.margin, 0);
+    if (o.fill && o.fill.color) pg.drawRectangle({ x, y: PH - y - h, width: w, height: h, color: col(o.fill.color) });
+    if (o.line && o.line.color) shape(pg, 'rect', { x: o.x, y: o.y, w: o.w, h: o.h, line: o.line });
+    const b = block(t, o, w - m.l - m.r), bh = blockH(b), va = o.valign || 'top';
+    const top = va === 'middle' ? y + (h - bh) / 2 : va === 'bottom' ? y + h - m.b - bh : y + m.t; drawBlock(pg, b, x + m.l, w - m.l - m.r, top); };
+  const table = (pg, rows, o) => { const x0 = (o.x ?? 0.5) * U; let y = (o.y ?? 1.2) * U; const TW = (o.w || 9) * U, n = Math.max(1, ...rows.map(r => r.length));
+    const cw = o.colW ? o.colW.map(c => c * U) : Array(n).fill(TW / n), m = mg(o.margin, 3), bd = o.border || { pt: 0.5, color: 'D5DCEA' };
+    rows.forEach(r => { let cx = x0;
+      const cells = r.map((c, ci) => { const isO = c && typeof c === 'object', co = isO ? (c.options || {}) : {}, st = { fontSize: co.fontSize || o.fontSize || 12, bold: co.bold ?? o.bold, italic: co.italic, color: co.color || o.color || '000000', fontFace: co.fontFace || o.fontFace, align: co.align || o.align };
+        const w = cw[ci] || cw[cw.length - 1], b = block(String(isO ? c.text : (c ?? '')), st, w - m.l - m.r); return { w, b, h: blockH(b) + m.t + m.b, fill: (co.fill && co.fill.color) || (o.fill && o.fill.color), va: co.valign || o.valign || 'top' }; });
+      const rh = Math.max(...cells.map(c => c.h), 8);
+      cells.forEach(c => { if (c.fill) pg.drawRectangle({ x: cx, y: PH - y - rh, width: c.w, height: rh, color: col(c.fill) });
+        pg.drawRectangle({ x: cx, y: PH - y - rh, width: c.w, height: rh, borderColor: col(bd.color || 'D5DCEA'), borderWidth: (bd.pt || 0.5) * PT });
+        const top = c.va === 'middle' ? y + (rh - (c.h - m.t - m.b)) / 2 : c.va === 'bottom' ? y + rh - (c.h - m.t) : y + m.t; drawBlock(pg, c.b, cx + m.l, c.w - m.l - m.r, top); cx += c.w; });
+      y += rh; }); };
+  const imgCache = new Map();
+  const image = async (pg, o) => { let d = String(o.data || ''); if (!d) return; d = d.replace(/^data:/, ''); const jpg = /^image\/jpe?g/.test(d), b64 = d.split('base64,')[1]; if (!b64) return;
+    let im = imgCache.get(b64); if (!im) { const bytes = Uint8Array.from(atob(b64), ch => ch.charCodeAt(0)); im = jpg ? await pdf.embedJpg(bytes) : await pdf.embedPng(bytes); imgCache.set(b64, im); }
+    pg.drawImage(im, { x: (o.x || 0) * U, y: PH - (o.y || 0) * U - (o.h || 1) * U, width: (o.w || 1) * U, height: (o.h || 1) * U }); };
+  let nf = 0; const form = pdf.getForm();
+  field = (pg, o) => { const tf = form.createTextField(`${(o.name || 'field').replace(/[^A-Za-z0-9_]/g, '_')}_${++nf}`); if (o.value) tf.setText(o.value);
+    tf.addToPage(pg, { x: o.x * U, y: PH - o.y * U - o.h * U, width: o.w * U, height: o.h * U, borderColor: col(K.BLUE), borderWidth: 0.8, backgroundColor: rgb(1, 1, 1), textColor: col(K.BLUE), font: F.reg });
+    try { tf.setFontSize((o.fontSize || 11) * PT); } catch (e) { } };
+  let n = 0;
+  for (const s of deck.slides) { n++; const pg = pdf.addPage([PW, PH]), M = s.master || {};
+    pg.drawRectangle({ x: 0, y: 0, width: PW, height: PH, color: col((M.background && M.background.color) || 'FFFFFF') });
+    for (const ob of M.objects || []) { if (ob.rect) shape(pg, 'rect', ob.rect); else if (ob.line) shape(pg, 'line', ob.line); else if (ob.text) text(pg, ob.text.text, ob.text.options || {}); else if (ob.image) await image(pg, ob.image); }
+    if (M.slideNumber) text(pg, String(n), M.slideNumber);
+    for (const op of s.ops) { if (op.k === 'text') text(pg, op.t, op.o); else if (op.k === 'shape') shape(pg, op.type, op.o); else if (op.k === 'table') table(pg, op.rows, op.o); else if (op.k === 'image') await image(pg, op.o); else if (op.k === 'field') field(pg, op.o); } }
+  if (nf) try { form.updateFieldAppearances(F.reg); } catch (e) { }
+  return pdf.save();
+}
+
+async function exportDeck(kind, btn, fmt) {
+  const old = S.meta.deckFmt; if (fmt) S.meta.deckFmt = fmt; const pdfOut = deckFmt() === 'pdf';
+  if (pdfOut ? typeof PDFLib === 'undefined' : typeof PptxGenJS === 'undefined') { S.meta.deckFmt = old; return toast(pdfOut ? 'Libreria PDF non caricata' : 'Libreria PowerPoint non caricata (serve internet)'); }
+  const st = MODE === 'staff' ? $('#pptstatus') : $('#pubstatus'); if (btn) btn.disabled = true; if (st) st.textContent = 'Generazione in corso (rendering mappe)…';
   try {
-    const p = kind === 'generic' ? await deckGeneric() : await deckBrief();
-    const buf = await p.write({ outputType: 'arraybuffer' });
-    const mime = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
-    let blob;
-    try { // repack without folder entries (some cloud viewers refuse them)
-      const src = await JSZip.loadAsync(buf), out = new JSZip(), names = [];
-      src.forEach((path, f) => { if (!f.dir) names.push(path); });
-      for (const n of names) out.file(n, await src.file(n).async('uint8array'), { createFolders: false });
-      blob = await out.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: mime });
-    } catch (err) { blob = new Blob([buf], { type: mime }); }
-    download(`${fileBase()}_${kind === 'generic' ? 'SCENARIO' : 'BRIEFING'}.pptx`, blob);
-    if (st) st.textContent = 'PowerPoint generato.';
-  } catch (err) { console.error(err); if (st) st.textContent = 'Errore: ' + err.message; }
-  btn.disabled = false;
+    const p = kind === 'generic' ? await deckGeneric() : kind === 'gci' ? await deckGci() : await deckBrief();
+    const name = `${fileBase()}_${kind === 'generic' ? 'SCENARIO' : kind === 'gci' ? 'GCI_pack' : 'BRIEFING'}`;
+    if (pdfOut) { await download(name + '.pdf', new Blob([await pdfDeckSave(p)], { type: 'application/pdf' })); if (st) st.textContent = 'PDF generato.'; }
+    else {
+      const buf = await p.write({ outputType: 'arraybuffer' });
+      const mime = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+      let blob;
+      try { // repack without folder entries (some cloud viewers refuse them)
+        const src = await JSZip.loadAsync(buf), out = new JSZip(), names = [];
+        src.forEach((path, f) => { if (!f.dir) names.push(path); });
+        for (const n of names) out.file(n, await src.file(n).async('uint8array'), { createFolders: false });
+        blob = await out.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: mime });
+      } catch (err) { blob = new Blob([buf], { type: mime }); }
+      download(name + '.pptx', blob);
+      if (st) st.textContent = 'PowerPoint generato.'; }
+  } catch (err) { console.error(err); if (st) st.textContent = 'Errore: ' + err.message; toast('Errore: ' + err.message); }
+  if (fmt) S.meta.deckFmt = old; if (btn) btn.disabled = false;
 }
 
 
@@ -6078,41 +6327,6 @@ async function buildMasterplanPdf(tocPages, assets, mapPng, jsel) {
     }
     y += o.after ?? 10;
   };
-  if (jsel && jsel.kind === 'gci') { // ---------- GCI / QRA pack (Manuale Guidacaccia v5) ----------
-    const G = t.gci, kv = rows => table([{ h: 'Item', w: .3 }, { h: 'Content', w: .7 }], rows.map(([a, b]) => [{ t: a, bold: true }, b]), { size: 8 });
-    const dlg = rows => table([{ h: 'Station', w: .26 }, { h: 'Transmission', w: .74 }], rows.map(([a, b]) => [{ t: a, bold: true }, b]), { size: 7.5 });
-    newPage(); h1('Controllers and type of control');
-    para(`Controlling agency: ${G.ctl} – primary frequency ${G.ctlFreq}. Positions IVAO Italia: LIVK_CRC_CTR PIOPPO RADAR 136.200 (north), LIRO_CRC_CTR BARCA RADAR 136.250 (south), LIZZ_AEW_CTR LEGION 136.400 (AEW). GCI positions provide no ATC service: monitor civil traffic entering the areas and separate it from the exercise traffic (level restrictions, area limits or stopping the activity).`);
-    if (G.control.length) table([{ h: 'Mission', w: .35 }, { h: 'Type of control', w: .65 }], G.control, { size: 8 });
-    para('Fields shown as [................] are dynamic: the controller fills them live (exit gate, vectors, levels, channels / frequencies, codes).', { font: F.ital, size: 8 });
-    if (G.scr.length) { h1('QRA scrambles');
-      for (const q of G.scr) { h5(`${q.id} – ${q.csAll}${q.cap ? ' (from the CAP)' : ` – ${q.base} ${q.wing}`}${q.smi ? ' – SLOW MOVER (SMI)' : ''}`);
-        if (q.smi) para('Slow mover interception: the target flies below the fighters\' minimum speed. Fighters intercept with speed and altitude offset (S-turns / wide orbits, no low-speed trail) and hand over the close identification, the visual signals and the escort to the SMI helicopter; keep the helicopter and the fighters separated by altitude.', { size: 8 });
-        kv([['Reason', q.reason], ['Task', `${SCR_TASK[q.task]}${q.land ? ' at ' + q.land : ''}${q.sec ? '; secondary task: ' + q.sec : ''}`], ['Target', `${q.threat}${q.role ? ' – flown by ' + q.role : ''}; squawk ${q.sq}`],
-          ['Planning (staff only)', `${q.distNm} NM / ${q.brg}° from ${q.base || 'the CAP'}; expected exit gate ${q.gate}. Order H+${q.times.order}, airborne H+${q.times.airborne}, intercept ≈ H+${q.times.intercept}, end ≈ H+${q.times.end}.`],
-          ...(q.msgGround ? [['Ground alert message', q.msgGround]] : []), ['Scramble order', q.msg]]); } }
-    if (G.injects.length) { h1('Staff injects (timeline)'); table([{ h: 'Time', w: .12 }, { h: 'From / to', w: .3 }, { h: 'Inject', w: .58 }], G.injects.map(r => [{ t: r[0], bold: true }, r[1], r[2]]), { size: 8 }); }
-    if (G.scr.length) { h1('Target briefs (role players)');
-      for (const q of G.scr) { h5(`${q.threat} – ${q.role || 'role player'}${q.smi ? ' (slow mover)' : ''}`); bullets([`Scenario: ${q.reason}. ${q.tgt}`, ...(q.smi ? ['Fly 90–120 KIAS, 1000–3000 ft AMSL, constant heading; the fighters will pass several times, the helicopter will join on your left.'] : []), `Squawk ${q.sq}. Route and level: ${BLANK} (given at the briefing).`, 'Answer the interceptors\' visual signals (VIS) and, if briefed, the calls on guard 121.500. Never manoeuvre aggressively; keep at least 1000 ft from the interceptors until they are visual.', `Expected outcome: ${SCR_TASK[q.task]}${q.land ? ' at ' + q.land : ''}.`]); }
-      h6('ICAO interception signals (Doc 7300) – intercepting aircraft');
-      table([{ h: 'VIS', w: .1 }, { h: 'Meaning', w: .9 }], [['1', 'You have been intercepted. Follow me.'], ['2', 'You may proceed.'], ['3', 'Land at this aerodrome.']], { size: 8 });
-      h6('Signals of the intercepted aircraft');
-      table([{ h: 'VIS', w: .1 }, { h: 'Meaning', w: .9 }], [['4', 'The aerodrome you have designated is inadequate.'], ['5', 'Cannot comply.'], ['6', 'In distress.']], { size: 8 });
-      h6('Radio phrases (each said twice)');
-      table([{ h: 'Interceptor', w: .25 }, { h: 'Meaning', w: .25 }, { h: 'Intercepted', w: .25 }, { h: 'Meaning', w: .25 }], [['CALL SIGN', 'What is your call sign?', 'CALL SIGN (call sign)', 'My call sign is …'], ['FOLLOW', 'Follow me', 'WILCO', 'Understood, will comply'], ['DESCEND', 'Descend for landing', 'CAN NOT', 'Unable to comply'], ['YOU LAND', 'Land at this aerodrome', 'REPEAT', 'Repeat your instruction'], ['PROCEED', 'You may proceed', 'AM LOST', 'Position unknown'], ['', '', 'MAYDAY', 'I am in distress'], ['', '', 'LAND (place)', 'I request to land at (place)'], ['', '', 'DESCEND', 'I request descent']], { size: 7.5 });
-      h6('VID report – order of the data'); bullets(['1. Aircraft type', '2. Colours and / or markings', '3. Heading', '4. Flight level', '5. Speed', '6. Weapons on board and configuration (military aircraft)', '7. Registration']); }
-    if (G.card) { h1('GCI briefing card'); table([{ h: '', w: .26 }, { h: 'BLUE', w: .37 }, { h: 'RED / TARGET', w: .37 }], G.card.map(r => [{ t: r[0], bold: true }, r[1], r[2]]), { size: 7.5 }); }
-    if (G.blocks || G.kill.length) { h1('Block deconfliction, kill criteria and regeneration'); if (G.blocks) para(`BLUE block ${G.blocks.blue}, RED block ${G.blocks.red}. ${G.blocks.note} Example: "${G.ctl}, BLUE BLOCK ${G.blocks.blue.replace('–', '-')}, RED BLOCK ${G.blocks.red.replace('–', '-')}, REPORT READY FOR ALPHA CHECK".`); if (G.kill.length) bullets(G.kill); }
-    if (t.auth && t.auth.on) { h1('Authentication'); authPdf(authFix(t), h6, table, para, Object.assign({ abort: false }, gciAuth())); } else { h1('Authentication'); para('Authentication NOT REQUIRED for this event.'); }
-    if (t.caps && t.caps.length) { h1('CAPs'); table([{ h: 'CAP', w: .16 }, { h: 'Flight', w: .12 }, { h: 'Type', w: .14 }, { h: 'Anchor', w: .24 }, { h: 'Inbound / leg / turn', w: .2 }, { h: 'Levels', w: .14 }], t.caps.map(c => [c.name, c.cs, c.type, c.anchor, `${String(c.inbound).padStart(3, '0')}°M / ${c.leg} NM / ${c.turn}`, c.alt]), { size: 7.5 }); }
-    // only the checklists of what the event has (staff 3 Dec): interception with QRA / interception tasks or ID targets, CAP with a CAP, AAR with a tanker / AAR track
-    const ckI = t.flights.some(f => ['QRA', 'SMI', 'TARGET'].includes(f.task) || f.launch) || (G.scr || []).length > 0, ckC = (t.caps || []).length > 0 || t.airspace.some(a => a.type === 'CAP'),
-      ckA = t.flights.some(f => ['AAR', 'HAAR'].includes(f.task)) || t.airspace.some(a => a.type === 'TRACK' || a.aar);
-    if (ckI || ckC || ckA) { h1('Control checklists');
-      if (ckI) { h5('Air interception'); bullets(G.checklists.intercept.map((x, k) => `${k + 1}. ${x}`)); } if (ckC) { h5('CAP control'); bullets(G.checklists.cap.map((x, k) => `${k + 1}. ${x}`)); } if (ckA) { h5('AAR control'); bullets(G.checklists.aar.map((x, k) => `${k + 1}. ${x}`)); } }
-    if (G.ph.length) { h1('Phraseology with the event callsigns'); for (const [title, rows] of G.ph) { h6(title); dlg(rows); } }
-    return { pdf, tocMap: {}, custom: !!assets.fonts };
-  }
   if (jsel && jsel.kind === 'aar') { // ---------- AAR pack (Manuale AAR v2.0) ----------
     const A = t.aar, card = c => table([{ h: 'Item', w: .2 }, { h: 'Value', w: .38 }, { h: 'Item', w: .16 }, { h: 'Value', w: .26 }], c.card.map(r => [{ t: r[0], bold: true }, r[1], { t: r[2], bold: true }, r[3]]), { size: 7.5 });
     const dlg = rows => table([{ h: 'Station', w: .26 }, { h: 'Transmission', w: .74 }], rows.map(([a, b]) => [{ t: a, bold: true }, b]), { size: 7.5 });
@@ -6242,7 +6456,7 @@ async function buildMasterplanPdf(tocPages, assets, mapPng, jsel) {
   else para('Draft – not yet issued.', { font: F.ital, size: 8 });
   // ---------- Introduction ----------
   sec('Introduction');
-  if (mpOn('intro')) { para(mpTxt('intro', genIntroTxt())); para(S.background || genBackground()); if (isInternal()) para(RR_EN, { font: F.ital, size: 8.5 }); }
+  if (mpOn('intro')) para(mpTxt('intro', genIntroTxt())); if (mpOn('bg')) para(S.background || genBackground()); if (isInternal() && (mpOn('intro') || mpOn('bg'))) para(RR_EN, { font: F.ital, size: 8.5 }); /* intro and background switched separately (staff 4 Dec) */
   if (mpOn('obj')) {
     if (PROF().sober) { para(`Event type: ${evLabel()}. Flights operate from ${S.blueBases.join(', ') || 'the airfields listed below'}.` + (t ? ` Participation: ${S.roster.pilots.length} pilots in ${t.flights.length} flights and ${S.roster.controllers.length} controllers.` : '')); h6('Training objectives'); bullets(evObjectives()); }
     else para(`BLUE – ${S.factions.blue} (friendly forces, operating from ${S.blueBases.join(', ')}). RED – ${S.factions.red} (hostile forces${RB().length ? `, holding ${RB().join(', ')}` : ''}).` + (t ? ` Participation: ${S.roster.pilots.length} pilots in ${t.flights.length} flights and ${S.roster.controllers.length} controllers.` : '')); }
@@ -6260,7 +6474,7 @@ async function buildMasterplanPdf(tocPages, assets, mapPng, jsel) {
   if (has(/CSAR|PERSONNEL/)) { used.add('CSAR'); used.add('ISOP'); } if (has(/RESCORT/)) used.add('RESCORT'); if (has(/AAR/)) used.add('AAR');
   if (has(/AEW/)) used.add('AEW'); if (!PROF().sober || has(/QRA|AEW/)) used.add('GCI'); if (has(/AIRDROP|INSERT|LOGISTICS/)) used.add('DZ / LZ'); if (has(/LOWSLOW|HELO/)) used.add('LOW & SLOW');
   if (has(/ANTISHIP|NAVAL/)) used.add('ASuW'); if (has(/MPA/)) used.add('MPA');
-  if (t && t.auth && t.auth.on) { used.add('RAMROD'); if (jsel && jsel.kind === 'gci' && gciAuth().sarneg) used.add('SARNEG'); }
+  if (t && t.auth && t.auth.on) { used.add('RAMROD');  }
   if (t && t.gci) ['ALPHA CHECK', 'ANGELS', 'PLAYTIME', 'PICTURE', 'BRAA', 'BOGEY', 'BANDIT', 'HOSTILE', 'JUDY', 'TALLY', 'COMMIT', 'BUSTER / GATE', 'STRANGLE', 'PARROT', 'KNOCK IT OFF', 'TERMINATE'].forEach(k => used.add(k));
   if (t && t.gci && t.gci.scr.length) ['T-SCRAMBLE', 'VID', 'EXIT GATE', 'IOAT / VOAT'].forEach(k => used.add(k)); if (t && t.gci && t.gci.scr.some(q => q.smi)) used.add('SMI'); if (t && t.caps && t.caps.length) t.caps.forEach(c => used.add(c.type));
   if (t && t.aar) ['ARIP', 'ARCP', 'ARCT', 'ANCHOR POINT', 'BASE AAR ALTITUDE', 'ASTERN', 'ECHELON LEFT / RIGHT', 'BREAKAWAY', 'TOBOGGAN', 'DRY / WET CONTACT', 'NOSE COLD', 'SWITCHES SAFE', 'MARSA', 'EMCON'].forEach(k => used.add(k)); if (t && t.aar && t.aar.cards.some(c => c.haar)) used.add('HAAR');
@@ -6401,13 +6615,9 @@ async function buildMasterplanPdf(tocPages, assets, mapPng, jsel) {
   const tocMap = Object.fromEntries(toc.filter(([n]) => n !== 'Content'));
   return { pdf, tocMap, custom: !!assets.fonts };
 }
-async function exportGciPack(btn) {
-  if (typeof PDFLib === 'undefined') return toast('Libreria PDF non caricata');
+async function exportGciPack(btn, fmt) {
   if (!S.t || !S.t.gci) return toast('Nessun materiale GCI / QRA: serve uno scenario adattato con QRA, CAP o AEW');
-  if (btn) btn.disabled = true; toast('Generazione GCI pack…');
-  try { const assets = await mpAssets(), r = await buildMasterplanPdf(null, assets, null, { kind: 'gci' });
-    await download(`${fileBase()}_GCI_pack.pdf`, new Blob([await r.pdf.save()], { type: 'application/pdf' })); toast('GCI pack generato'); } catch (err) { console.error(err); toast('Errore: ' + err.message); }
-  if (btn) btn.disabled = false;
+  return exportDeck('gci', btn, fmt);
 }
 async function exportAarPack(btn) {
   if (typeof PDFLib === 'undefined') return toast('Libreria PDF non caricata');
@@ -6690,8 +6900,9 @@ function renderPublic() {
     <div class="tags"><span class="tag">${t ? 'Mission briefing' : 'Scenario announcement'}</span><span class="tag">${esc(revLabel())}${curRev() ? ' · ' + esc(curRev().date) : ''}</span><span class="tag">Fictional scenario · real airspace</span></div></div></div>
     <div class="dl">
       <button data-pub="mpdf">Masterplan <small>PDF · event masterplan</small></button>
-      <button data-pub="generic">Scenario overview <small>PowerPoint · situation &amp; threats</small></button>
-      ${t ? '<button data-pub="brief">Mission briefing <small>PowerPoint · full briefing deck</small></button>' : ''}
+      <button data-pub="generic" data-fmt="pptx">Scenario overview <small>PowerPoint · situation &amp; threats</small></button>
+      <button data-pub="generic" data-fmt="pdf">Scenario overview <small>PDF · situation &amp; threats</small></button>
+      ${t ? '<button data-pub="brief" data-fmt="pptx">Mission briefing <small>PowerPoint · full briefing deck</small></button><button data-pub="brief" data-fmt="pdf">Mission briefing <small>PDF · full briefing deck</small></button>' : ''}
     </div><p id="pubstatus"></p></section>
   <main class="pub">
     <section class="pcard"><h2>Situation</h2><p>${esc(S.background)}</p>
@@ -6787,7 +6998,7 @@ document.addEventListener('click', e => {
   if (b.id === 'pubpublish') return publishPublic(b);
   if (b.id === 'pubhtml') return downloadPublicHtml();
   if (b.dataset.pub === 'mpdf') return exportMasterplan(b);
-  if (b.dataset.pub === 'generic' || b.dataset.pub === 'brief') return exportDeck(b.dataset.pub, b);
+  if (b.dataset.pub === 'generic' || b.dataset.pub === 'brief') return exportDeck(b.dataset.pub, b, b.dataset.fmt);
 });
 document.addEventListener('change', e => { if (e.target.id === 'pubbrief') PUB_BRIEF = e.target.checked; if (e.target.id === 'withnames') WITH_NAMES = e.target.checked; });
 window.addEventListener('hashchange', route);
@@ -6865,7 +7076,7 @@ radInit().then(() => { if (S && S.t && MODE === 'staff' && (TAB === 'fpl' || isF
 navInit().then(() => { NAVG = null; AWYIDX = null; if (MAP && S && S.navOn) drawNav(); if ((TAB === 'fpl' || isFree()) && MODE === 'staff' && S) { renderPanel(); drawMap(); } });
 demInit().then(() => { demRefresh(); if (MAP) { applyMapStyle(); renderMapTools(); } }); loadLand(); loadAip().then(() => { if (MODE !== 'staff' || !S) return; if (AIPDATA && (!S.asp || ['demo', 'none'].includes(S.asp.source)) && !GEN()) defaultAirspace(); renderAll(); });
 levelInit(); renderEvBadge();
-window.APP = { AC, authFix, gciAuth, RAMRODS, ABORT_ON, reqTasks, redHeld, redCands, copyTxt, genFlights, genT, FT, capRow, capLoop, fixParse, fixSuggest, capFixApply, capList, capForeseen, capEnsure, capStationsAir, capSet, capAdd, capDel, capReset, capManApply, capWinHtml, capCan, capWarn, magOf, trueOf, get CAPSEL() { return CAPSEL; }, LIBF, freeSearch, fplParse, f15Route, fplPasteApply, fplPasteUndo, routeUnits, freeC2Sync, fplBuild, navPopup, tacVhf, fileBase, opTitle, get NAVL() { return NAVL; }, newMissionNow, freeName, calChk, ap, basesSet, borderSide, get ZF() { return ZF; }, get BEDIT() { return BEDIT; }, RB, calApply, calOk, CAL_FAC, csFromList, csFpl, get CSN() { return CSN; }, heliList, set HELI(v) { HELI = v; }, apSvg, apKind, radPts, radWarn, get RAD() { return RAD; }, routeMapClick, freeMapZones, routeDrop, routeSync, routeOf, routeInsertBest, routeInsertAt, routeDel, routeMove, routeSet, kneeboardPdf, navProc, snapPt, awyBetween, fplSelF, navIgat, navLayFor, routeEditOn, fplPanelHtml, legT, fplDocTxt, drawNav, routeLegs, fplFromRoute, freeZones, freeAreaToggle, freeSearch, freeAreaWarn, freeMapClick, LEGT, setLevel, levelInit, sha256hex, LEVEL_KEYS, get LEVEL() { return LEVEL; }, evStrip, evFile, evOpenFile, effLevel, evLevel, isHq, addPilot, buildPayload, freePrep, newScenario, genIntroTxt, FREE, freeBuild, freeCands, exportKneeboard, bookMail, kindChooserHtml, isInternal, isSog, KIND, loDefault, loTxt, loApply, loSet, loAG, STORES, wpnOf, LIB, ADEP, NOBASE, SCHOOL, baseOk, baseWarn, accOf, baseAcc, baseApp, baseTwr, baseGca, zoneAts, zoneAtsTxt, recChain, recTxt, gcaApply, gcaOn, proposeC2, c2Card, notamList, POS, get NAV() { return NAV; }, navSvgP, navTypeTxt, NAVL_DEF, aspCard, atAreas, navSearch, navCls, navSvg, navLay, fplResHtml, get MAPWIN() { return MAPWIN; }, fplBuild, fplSuggest, fplWork, fplAll, fplTextFile, fplStore, navInit, get NAV() { return NAV; }, navNear, navRes, pubRef, pubCor, icaoLL, awyPath, navGraph, casSnapPub, renderFpl, drawNav, get TAB() { return TAB; }, set TAB(v) { TAB = v; }, ROLE_GROUPS, baseOk, baseInfo, syncBases, basesFromList, assignBases, aarWin, aarApply, aarSetTrack, tl, casSchedule, casDocJ, casDocJtacs, casReattack, casTaskById, assignCAS, mapStyle, applyMapStyle, reliefImg, drawRelief, DEM, demInit, demLoad, demRefresh, demFill, elevM, elevFt, elevMaxLine, runProfile, runScore, casTerrainIPs, limNorm, limOk, cusOverlaps, cusFromParts, notamList, casView, casVis, holdInside, casFit, holdAxis, holdLeg, wpnChoices, offsetSuggest, offsetBand, casDone, egress: casEgress, egrOpts, khGroups, khLabel, khPt, holdAnchor, casWheelIPs, casNorm, exportJtacPack, casHoldCheck, casDeconf, casDeconfAll, casMovePt, casHold, casHoldShape, keyhole, bullPos, authOn, ramrod, applyAuth, bullNear, zonePickHtml, bullSelHtml, bullShown, setBull, pubTracks, supportRow, autoReserve, exportGciPack, exportAarPack, VARIANTS, varToggle, aarSys, aarFits, gciCs, lvOk, holdLoop, aarNear, trkToggle, thChosen, mkTheatre, theatre, setTheatre, fullReset, get ADDMODE() { return ADDMODE; }, wSteps, wOpen, set WOPEN(v) { WOPEN = v; }, get WREACH() { return WREACH; }, borderGeom, borderSide, borderIssues, borderAuto, get BEDIT() { return BEDIT; }, AIRPORTS, cusLocked, manualRes, zonesAt, mapZones, zonePickHtml, ZF, zfList, zfMatch, cusFinishDraw, cusFromParts, cusFromScenario, notamList, AIP: () => AIPDATA, cfgIssues, activeConfigs, fixConfigs, setEvents, PROF, EVT, parsePointsJson, parseSector, setPoints, POINTS: () => POINTS, geom, trkInArea, pickTrack, TRK, containmentIssues, RES, assignFreqs, issueRevision, parseAirspace, setAirspace, route, buildPayload, buildPublicHtml, renderPublic, get PUB() { return PUB; }, set PUB(v) { PUB = v; }, get MODE() { return MODE; }, loadDemo, exportMasterplan, buildMasterplanPdf, mpAssets, get LAND() { return LAND; }, set LAND(v) { LAND = v; }, get S() { return S; }, set S(v) { S = v; }, generateGeneric, tailor, parseLines, parseCSV, importCSV, guessField, resolveType, deckGeneric, deckBrief, renderAll };
+window.APP = { AC, fplMan, routeHas, drawMap, mapLayList, mapOv, routeAreaSync, deckGci, pdfDeckSave, deckFmt, gciControl, gciPositions, authFix, gciAuth, RAMRODS, ABORT_ON, reqTasks, redHeld, redCands, copyTxt, genFlights, genT, FT, capRow, capLoop, fixParse, fixSuggest, capFixApply, capList, capForeseen, capEnsure, capStationsAir, capSet, capAdd, capDel, capReset, capManApply, capWinHtml, capCan, capWarn, magOf, trueOf, get CAPSEL() { return CAPSEL; }, LIBF, freeSearch, fplParse, f15Route, fplPasteApply, fplPasteUndo, routeUnits, freeC2Sync, fplBuild, navPopup, tacVhf, fileBase, opTitle, get NAVL() { return NAVL; }, newMissionNow, freeName, calChk, ap, basesSet, borderSide, get ZF() { return ZF; }, get BEDIT() { return BEDIT; }, RB, calApply, calOk, CAL_FAC, csFromList, csFpl, get CSN() { return CSN; }, heliList, set HELI(v) { HELI = v; }, apSvg, apKind, radPts, radWarn, get RAD() { return RAD; }, routeMapClick, freeMapZones, routeDrop, routeSync, routeOf, routeInsertBest, routeInsertAt, routeDel, routeMove, routeSet, kneeboardPdf, navProc, snapPt, awyBetween, fplSelF, navIgat, navLayFor, routeEditOn, fplPanelHtml, legT, fplDocTxt, drawNav, routeLegs, fplFromRoute, freeZones, freeAreaToggle, freeSearch, freeAreaWarn, freeMapClick, LEGT, setLevel, levelInit, sha256hex, LEVEL_KEYS, get LEVEL() { return LEVEL; }, evStrip, evFile, evOpenFile, effLevel, evLevel, isHq, addPilot, buildPayload, freePrep, newScenario, genIntroTxt, FREE, freeBuild, freeCands, exportKneeboard, bookMail, kindChooserHtml, isInternal, isSog, KIND, loDefault, loTxt, loApply, loSet, loAG, STORES, wpnOf, LIB, ADEP, NOBASE, SCHOOL, baseOk, baseWarn, accOf, baseAcc, baseApp, baseTwr, baseGca, zoneAts, zoneAtsTxt, recChain, recTxt, gcaApply, gcaOn, proposeC2, c2Card, notamList, POS, get NAV() { return NAV; }, navSvgP, navTypeTxt, NAVL_DEF, aspCard, atAreas, navSearch, navCls, navSvg, navLay, fplResHtml, get MAPWIN() { return MAPWIN; }, fplBuild, fplSuggest, fplWork, fplAll, fplTextFile, fplStore, navInit, get NAV() { return NAV; }, navNear, navRes, pubRef, pubCor, icaoLL, awyPath, navGraph, casSnapPub, renderFpl, drawNav, get TAB() { return TAB; }, set TAB(v) { TAB = v; }, ROLE_GROUPS, baseOk, baseInfo, syncBases, basesFromList, assignBases, aarWin, aarApply, aarSetTrack, tl, casSchedule, casDocJ, casDocJtacs, casReattack, casTaskById, assignCAS, mapStyle, applyMapStyle, reliefImg, drawRelief, DEM, demInit, demLoad, demRefresh, demFill, elevM, elevFt, elevMaxLine, runProfile, runScore, casTerrainIPs, limNorm, limOk, cusOverlaps, cusFromParts, notamList, casView, casVis, holdInside, casFit, holdAxis, holdLeg, wpnChoices, offsetSuggest, offsetBand, casDone, egress: casEgress, egrOpts, khGroups, khLabel, khPt, holdAnchor, casWheelIPs, casNorm, exportJtacPack, casHoldCheck, casDeconf, casDeconfAll, casMovePt, casHold, casHoldShape, keyhole, bullPos, authOn, ramrod, applyAuth, bullNear, zonePickHtml, bullSelHtml, bullShown, setBull, pubTracks, supportRow, autoReserve, exportGciPack, exportAarPack, VARIANTS, varToggle, aarSys, aarFits, gciCs, lvOk, holdLoop, aarNear, trkToggle, thChosen, mkTheatre, theatre, setTheatre, fullReset, get ADDMODE() { return ADDMODE; }, wSteps, wOpen, set WOPEN(v) { WOPEN = v; }, get WREACH() { return WREACH; }, borderGeom, borderSide, borderIssues, borderAuto, get BEDIT() { return BEDIT; }, AIRPORTS, cusLocked, manualRes, zonesAt, mapZones, zonePickHtml, ZF, zfList, zfMatch, cusFinishDraw, cusFromParts, cusFromScenario, notamList, AIP: () => AIPDATA, cfgIssues, activeConfigs, fixConfigs, setEvents, PROF, EVT, parsePointsJson, parseSector, setPoints, POINTS: () => POINTS, geom, trkInArea, pickTrack, TRK, containmentIssues, RES, assignFreqs, issueRevision, parseAirspace, setAirspace, route, buildPayload, buildPublicHtml, renderPublic, get PUB() { return PUB; }, set PUB(v) { PUB = v; }, get MODE() { return MODE; }, loadDemo, exportMasterplan, buildMasterplanPdf, mpAssets, get LAND() { return LAND; }, set LAND(v) { LAND = v; }, get S() { return S; }, set S(v) { S = v; }, generateGeneric, tailor, parseLines, parseCSV, importCSV, guessField, resolveType, deckGeneric, deckBrief, renderAll };
 </script>
 </body>
 </html>

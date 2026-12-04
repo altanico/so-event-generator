@@ -87,7 +87,7 @@ await page.evaluate(id=>{APP.S.fplSel=id;APP.renderAll();},fid); await page.wait
 await page.fill(`[data-fplq="${fid}"]`,'RISO'); await page.waitForTimeout(150);
 const resB=await page.$(`#fplres-${fid} [data-fpladd]`); if(!resB) fail.push('search no result'); else { await resB.click(); await page.waitForTimeout(200); }
 let r15=await page.evaluate(id=>APP.fplBuild(APP.S.t.flights.find(x=>x.id===id)).out.f15,fid); if(!/ RISOM( |$)/.test(r15)) fail.push('point from search not in route '+r15);
-const n1=await page.evaluate(id=>APP.fplBuild(APP.S.t.flights.find(x=>x.id===id)).pts.length,fid);
+const n1=await page.evaluate(id=>APP.fplBuild(APP.S.t.flights.find(x=>x.id===id)).pts.filter(p=>!p.area).length,fid); /* v1.49: the automatic area point has no delete button */
 await page.fill(`[data-fplq="${fid}"]`,'4530N01230E'); await page.waitForTimeout(150); await page.click(`#fplres-${fid} [data-fpladd]`); await page.waitForTimeout(200);
 r15=await page.evaluate(id=>APP.fplBuild(APP.S.t.flights.find(x=>x.id===id)).out.f15,fid); if(!/4530N01230E/.test(r15)) fail.push('coordinate point '+r15);
 const rows=await page.$$(`[data-rpdel^="${fid}|"]`); if(rows.length!==n1+1) fail.push('editor rows '+rows.length+' vs '+(n1+1));

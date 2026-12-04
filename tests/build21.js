@@ -26,7 +26,7 @@ r=await page.evaluate(()=>{ const o={}; APP.S.custom=[]; APP.setTheatre('PU'); A
   APP.S.variants.ID.tgt=['SMI']; APP.tailor(); const t2=APP.S.t; o.slowTgt=t2.flights.filter(f=>f.task==='TARGET').map(f=>f.type); o.smi=t2.flights.filter(f=>f.task==='SMI').map(f=>f.type); o.slowScr=(t2.gci?t2.gci.scr:[]).filter(q=>q.smi).length; o.ser=t2.serials.map(s=>s.title).join('|'); return o; });
 if(r.fastTgt.join()!=='C-27J') fail.push('high-performance target '+r.fastTgt); if(r.smiFast) fail.push('SMI helicopter without the SMI variant');
 if(!r.slowTgt.length||r.slowTgt.some(x=>/C-27J/.test(x))) fail.push('slow mover target '+r.slowTgt); if(r.smi.join()!=='HH-139') fail.push('SMI helicopter '+r.smi); if(!r.slowScr) fail.push('no slow-mover scramble'); if(!/SMI helicopter/.test(r.ser)) fail.push('SMI serials '+r.ser);
-const [dg]=await Promise.all([page.waitForEvent('download',{timeout:90000}),page.evaluate(()=>APP.exportGciPack())]); await dg.saveAs('b21_gci.pdf');
+const [dg]=await Promise.all([page.waitForEvent('download',{timeout:90000}),page.evaluate(()=>APP.exportGciPack(null,'pdf'))]); await dg.saveAs('b21_gci.pdf');
 if(!/SLOW MOVER/.test(execSync('pdftotext b21_gci.pdf -').toString())) fail.push('GCI pack without the SMI section');
 // public page: no unselected INDIA / support AAR
 r=await page.evaluate(async()=>{ APP.S.custom=[]; APP.setTheatre('SA'); APP.setEvents(['AEW']); APP.S.off=['AAR']; APP.S.resMode='manual'; APP.S.reserved=['INDIA-9']; APP.generateGeneric(); APP.S.reserved=['INDIA-9']; APP.S.t=null; const h=await APP.buildPublicHtml(APP.buildPayload(false)); return { len:h.length, i5:/"id":"INDIA 5"|<b>INDIA 5<\/b>/.test(h), i9:/INDIA 9/.test(h), sup:/<b>Support<\/b><\/td><td>[^<]*AAR/.test(h) }; });

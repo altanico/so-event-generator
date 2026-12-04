@@ -26,13 +26,13 @@ if(!r.abort.length||r.abort.some(a=>a!=='ABORT CODE [X-X]')) fail.push('abort co
 if(r.spinOff.length!==1||!/NOT REQUIRED/.test(r.spinOff[0])) fail.push('auth off SPINS '+r.spinOff); if(r.abortOff.some(a=>a!=='ABORT IN THE CLEAR')) fail.push('abort off '+r.abortOff);
 // GCI pack: RAMROD only by default (no SARNEG, no letter table, no abort code), then with SARNEG chosen from the checkbox
 await page.evaluate(()=>{ APP.TAB='export'; APP.renderAll(); });
-const [dg]=await Promise.all([page.waitForEvent('download',{timeout:90000}),page.evaluate(()=>APP.exportGciPack())]); await dg.saveAs('b22_gci.pdf');
+const [dg]=await Promise.all([page.waitForEvent('download',{timeout:90000}),page.evaluate(()=>APP.exportGciPack(null,'pdf'))]); await dg.saveAs('b22_gci.pdf');
 const txt=execSync('pdftotext b22_gci.pdf -').toString();
 if(/Authentication table/i.test(txt)||/(?:[A-Z] ){20,}[A-Z]/.test(txt)) fail.push('letter table still in the GCI pack');
 if(!txt.includes('RAMROD '+w)||!txt.includes('AUTHENTICATE '+r.auth.authEx[0])) fail.push('GCI pack without RAMROD'); if(/SARNEG/.test(txt)) fail.push('SARNEG in the AEW/ID GCI pack by default'); if(/GCI1|GCI2/.test(txt)) fail.push('GCI1/GCI2 named in the pack');
 await page.evaluate(()=>APP.renderAll()); if(!(await page.$('[data-gauth="sarneg"]'))) fail.push('no SARNEG checkbox'); else await page.click('[data-gauth="sarneg"]');
 const ga=await page.evaluate(()=>APP.gciAuth()); if(!ga.sarneg) fail.push('checkbox not saved');
-const [dg3]=await Promise.all([page.waitForEvent('download',{timeout:90000}),page.evaluate(()=>APP.exportGciPack())]); await dg3.saveAs('b22_gci_sar.pdf');
+const [dg3]=await Promise.all([page.waitForEvent('download',{timeout:90000}),page.evaluate(()=>APP.exportGciPack(null,'pdf'))]); await dg3.saveAs('b22_gci_sar.pdf');
 const t3=execSync('pdftotext b22_gci_sar.pdf -').toString(); const sw=await page.evaluate(()=>APP.S.meta.sarneg); if(!sw||!t3.includes('SARNEG '+sw)||sw===w) fail.push('SARNEG chosen but missing '+sw);
 await page.evaluate(()=>{ APP.gciAuth().sarneg=false; });
 const pub=await page.evaluate(()=>JSON.stringify(APP.buildPayload(true))); if(pub.includes(w)||(sw&&pub.includes(sw))||/authentication table/i.test(pub)) fail.push('auth words in public data');
@@ -40,7 +40,7 @@ const [dj]=await Promise.all([page.waitForEvent('download',{timeout:90000}),page
 if(!jt.includes('RAMROD '+w)||/SARNEG/.test(jt)||/Authentication table/i.test(jt)||!jt.includes('ABORT CODE '+r.auth.abortEx[0])||!/middle letter/.test(jt)) fail.push('JTAC pack authentication');
 // events saved with v1.46 (letter table) or v1.47 (digit RAMROD, SARNEG) are converted when opened / exported
 await page.evaluate(()=>{ const t=APP.S.t; t.auth={on:true,ramrod:'SPEARMINTY',sarneg:'CAMBRIDGES',table:{lines:['ABCDEFGHIJKLMNOPQRSTUVWXYZ']},authEx:['6-0','AD'],examples:[['12','XX']]}; if(t.gci) t.gci.auth={lines:['ABC']}; t.spins=t.spins.map(x=>/^Authentication: /.test(x)?'Authentication: REQUIRED. Authentication table given at the briefing.':x); APP.S.meta.ramrod='SPEARMINTY'; APP.S.cas.jtacs[0].tasks[0].abort='ABORT CODE AD (60)'; });
-const [dg2]=await Promise.all([page.waitForEvent('download',{timeout:90000}),page.evaluate(()=>APP.exportGciPack())]); await dg2.saveAs('b22_gci_old.pdf'); const t2=execSync('pdftotext b22_gci_old.pdf -').toString();
+const [dg2]=await Promise.all([page.waitForEvent('download',{timeout:90000}),page.evaluate(()=>APP.exportGciPack(null,'pdf'))]); await dg2.saveAs('b22_gci_old.pdf'); const t2=execSync('pdftotext b22_gci_old.pdf -').toString();
 const nw=await page.evaluate(()=>({w:APP.S.t.auth.ramrod, ab:APP.S.cas.jtacs[0].tasks[0].abort, sp:APP.S.t.spins.filter(x=>/Authentication table|SPEARMINTY/.test(x)).length}));
 if(nw.w==='SPEARMINTY'||!t2.includes('RAMROD '+nw.w)||/Authentication table|SARNEG/i.test(t2)||nw.ab!=='ABORT CODE [X-X]'||nw.sp) fail.push('old event not converted '+JSON.stringify(nw));
 const tst=await page.evaluate(()=>[...document.querySelectorAll('.toast,#toast')].map(e=>e.textContent).join(' ')); if(/Errore/.test(tst)) fail.push('toast '+tst);
