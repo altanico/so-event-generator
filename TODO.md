@@ -2,7 +2,8 @@
 
 ## Next build
 
-- [ ] **Authentication: no letter table; numbers with the SARNEG** (staff 3 Dec: "toglila proprio. la ramrod non serve per cifrare i numeri, per cifrare i numeri si usa la SARNEG"): remove the "Authentication table" (letter lines) everywhere (GCI pack, kneeboards, SPINS, phraseology, the "Autenticazione richiesta (tabella di autenticazione + RAMROD)" switch text). Numbers passed on the radio are encoded with the **SARNEG** (10-letter word, letter n = digit n), not the RAMROD: today the tool calls RAMROD what is a SARNEG (`ramrod()`, glossary "RAMROD: … used to pass numbers") – rename / fix. **RAMROD** (staff 3 Dec: "serve per autenticazione e annullamento (nel caso della CAS)"): keep it, with this meaning only – **authentication**: the station that authenticates gives one or two digits, the other answers with the RAMROD letter(s) of those digits (e.g. "AUTHENTICATE 4-7" → "N-R"); **abort (CAS)**: each JTAC / attack has an abort code (2 digits); ABORT is valid only with the code read in RAMROD letters (JTAC pack, CAS brief, kneeboard of the CAS flights). Not used for other numbers (those go with the SARNEG). Two different words per event (RAMROD ≠ SARNEG, both without repeated letters). Test (no letter table in any output; SARNEG with digit table and examples; nothing of it in the public data).
+(empty)
+
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
@@ -45,6 +46,10 @@ Waiting for the data: the staff looks for the list of the Italian HEMS bases and
   - Route editor in the flight plan card: a list of the route points (symbol, name, type, coordinates, airway to the next point) with ▲ ▼ ✕ per row and a search box "Aggiungi punto" (type RIS… -> RISOM, VRP code / name, coordinates 4530N01230E); map and list stay in sync. On the map: click a navigation point -> popup "Aggiungi alla rotta" / "Sostituisci il punto n"; drag and insert on a leg stay; the route text (field 15) rebuilt from the list.
   - Symbols: ICAO Annex 4 standard (staff 21 Nov: no AIP GEN 2.3 legend needed).
   - Done as: map button "🧭 Navigazione ▾" opens the panel (master switch, 12 switches with their symbol: VOR / VOR-DME, VORTAC, TACAN / DME, NDB, en-route fixes, terminal fixes (off by default), FRA points, VRP, military points, military gates, lower airways, point names), counter of visible points / points appearing on zoom; choice saved in S.navL. ICAO Annex 4 SVG symbols (L.divIcon), names as labels from zoom 8 (navaids) / 9; tooltip with type, frequency, coordinates. With a flight plan open, click on a point -> popup "Aggiungi alla rotta di <cs>" (before the arrival point) or "Sostituisci il punto n". Route editor in the card: table of the points (symbol, name, type, coordinates, via) with ▲ ▼ ✕, search box "Aggiungi punto" (ident prefix, VRP / gate name, coordinates 4530N01230E / 453012N0123045E / 45.5 12.3; Enter adds the first result) and "Posizione". PDF / slide maps do not draw navigation points, so nothing to change there.
+
+## v1.47 build (4 Dec 2026) – done
+
+- [x] **Authentication: no letter table; numbers with the SARNEG** (staff 3 Dec). The letter-line "Authentication table" is gone from every output (GCI pack, SPINS, GCI SPINS line, switch text). Each event has two different 10-letter words without repeated letters: **RAMROD** only for authentication ("AUTHENTICATE d-d" → the RAMROD letters of the two digits) and for the CAS abort code (`ABORT CODE <RAMROD letters> (nn)`); **SARNEG** for every other number passed on the radio (digit table + examples). GCI pack and JTAC pack show both tables (`authPdf`); glossary RAMROD fixed, SARNEG added; the Scenario switch shows both words. Public data: RAMROD and SARNEG stripped (`meta.ramrod`, `meta.sarneg`, `t.auth`). Tests: build22 (no letter table, SARNEG ≠ RAMROD, abort code in RAMROD letters, examples, GCI and JTAC pack, public data), build20 updated.
 
 ## v1.46 build (3 Dec 2026) – done
 
