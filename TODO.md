@@ -10,7 +10,7 @@
   - Second real plan (staff 4 Dec): `(FPL-LEO31-VO -02EUFI/M-ITUVZ/C -LIRS1000 -N0400VFR CTR R107AB -LIRS0130 LIRP -DOF/190220 OPR/ITAF RMK/OPAREA LIR107 FM 1005 TO 1105 MIX IAW LEO01 AND LEO11 COM/EXM833)` → the conventions vary: area also without the LI prefix (`R107AB`), `CTR` as a route element (leaving / joining the control zone), the operating area also as `RMK/OPAREA LIR107 FM hhmm TO hhmm`. The paste reads all of these (area with or without LI, `CTR` not reported as unknown, OPAREA inside RMK); the generated plan keeps one form (`OPAREA/… HR FM hhmm TO hhmm` in field 18).
   - **Field 18**: `OPAREA/` with the areas written together (`LIR49ABCDEF`) + `HR FM hhmm TO hhmm` (time window of the work).
   - **Paste**: read this format – AFTN header lines (ZCZC … NNNN) ignored, names with spaces matched against the navigation data / VFR points (longest match), `AMC` after an area kept, areas written together read as their parts.
-  - Open points asked to the staff: when `AMC` is written after an area; gate names (our data says `GATE EAST`, the real plan `GATE EST SPRESIANO`); `OPR/ITAF` in field 18 or not. Test.
+  - Staff answers (4 Dec): **AMC** = only a note that the area is AMC-manageable → ignored (the paste skips it, the generator never writes it). **`GATE EST SPRESIANO` = two points**, `GATE EST` (our `GATE EAST`) and `SPRESIANO`: the paste matches gate names in Italian and English (EST / EAST, OVEST / WEST, NORD / NORTH, SUD / SOUTH) and reads the rest as the next point. **`OPR/ITAF`** is optional → not added by the generator (can be typed in field 18). Test.
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
