@@ -2,7 +2,7 @@
 
 ## Next build
 
-(empty)
+- [ ] **Missione semplice – custom areas anywhere (air mobility / airdrop)** (staff 8 Dec: "al punto 3-Dove il planner mi propone solo aree pubblicate. io vorrei invece la possibilità di usare delle aree custom create ad hoc e soggette a NOTAM, posizionabili ovunque"). Step 3 "Dove" of the free mission: besides the published areas, "Crea un'area custom": a circle (click the centre on the map, radius in NM, default 2 NM – typical DZ) or a polygon (click the vertices), anywhere on the map (also outside the theatre); name (default "DZ 1", "LZ 1", … by mission), lower / upper limits (default SFC – FL…), movable (drag centre / vertices) and deletable. It is selectable like the published areas (main work area, route to it, map, kneeboard, briefing). Being unpublished, it is **subject to NOTAM**: the outputs show "Custom area – activation by NOTAM" and give a NOTAM request text (same format as the event NOTAMs: Q-line with E) "PARACHUTE / AIRDROP ACTIVITY" for DZ, area by coordinates or centre + radius, limits, times) instead of the area booking e-mail. Field 15 / 18: coordinates of the centre (no AIP identifier), OPAREA/<name>. Same custom areas reused by the complex events where they already exist (`cusMake`). Test.
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
