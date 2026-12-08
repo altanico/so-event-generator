@@ -614,8 +614,9 @@ function geom() {
   const th = theatre(), redC = th.red.center, r = th.red.r;
   const bases = S.blueBases.map(ap).filter(Boolean);
   const blueRef = bases.sort((a, b) => dist(redC, a) - dist(redC, b))[0] || th.view;
-  const dir = bearing(redC, blueRef);
+  let dir = bearing(redC, blueRef);
   const front = dest(redC, dir, r * 0.9);
+  if (S.meta && S.meta.facFlip) { const rc = dest(front, dir, r * 0.9); dir = (dir + 180) % 360; return { th, redC: rc, r, dir, front, sea: th.sea, outside: th.outside, flip: true }; } // sides swapped (staff 8 Dec)
   const lk = cusLocked(); if (lk) { // whole exercise inside the custom areas: centre the scenario on them
     const big = lk.slice().sort((a, b) => zArea(b.poly) - zArea(a.poly))[0], c = centroid(big.poly), rr = Math.max(8, Math.min(r, Math.sqrt(zArea(big.poly) / Math.PI) * 0.7));
     return { th, redC: c, r: rr, dir, front: c, sea: th.sea, outside: c, locked: true }; }
@@ -1109,7 +1110,9 @@ function PROF() {
   const ids = evIds(), list = ids.map(e => EVT[e]);
   const all = list.some(e => e.all);
   const tasks = new Set(list.flatMap(e => [...(e.tasks || []), ...(e.kind === 'combat' && !e.all ? ['AEW', 'AAR'] : [])]));
-  return { ids, list, all, tasks, sober: !list.some(e => e.kind === 'combat'), civil: list.every(e => e.kind === 'civil') };
+  // BLUE / RED scenario on or off (staff 8 Dec): default on for the combat events except air mobility; the user's switch (S.meta.factionsOn) wins, in every mission
+  const facDef = list.some((e, k) => e.kind === 'combat' && ids[k] !== 'AIRMOB'), fo = S.meta && S.meta.factionsOn != null ? !!S.meta.factionsOn : facDef;
+  return { ids, list, all, tasks, sober: !fo || !list.length, civil: list.every(e => e.kind === 'civil'), facDef, facOn: fo && !!list.length };
 }
 function setEvents(ids) {
   ids = ids.filter(e => EVT[e]);
@@ -3579,6 +3582,12 @@ function borderIssues() {
   if (S.t) S.t.threats.forEach(t => SIDE_T.has(t.type) && chk(t.pos, 'RED', `Minaccia ${t.id} (${TT[t.type].short})`));
   return out;
 }
+// switch + names + sides of the BLUE / RED scenario, used by the events (step 1) and the missione semplice (step 3) – staff 8 Dec
+function facSwitchHtml(full) { const P = PROF();
+  return `<div class="card" style="margin-top:8px"><label style="display:flex;gap:8px;align-items:center;font-size:13.5px;margin:0"><input type="checkbox" id="facon" style="width:auto" ${P.facOn ? 'checked' : ''}> <b>Scenario BLUE / RED</b></label>
+  <p class="muted" style="font-size:12px;margin:3px 0 0">${P.facOn ? 'Fazioni, confine BLUE / RED, minacce dal lato RED e FLOT negli output.' : (P.civil ? 'Spento: evento senza fazioni né confine (addestramento / civile).' : 'Spento: addestramento senza fazioni, confine né FLOT. Si può accendere quando serve.')}${S.meta.factionsOn == null ? ` <i>(predefinito per questo tipo di missione)</i>` : ''}</p>
+  ${P.facOn && full ? `<div class="row" style="margin-top:6px;flex-wrap:wrap;align-items:flex-end"><div><label><span class="dot" style="background:var(--blue)"></span>Fazione BLUE</label><input id="fblue" value="${esc(S.factions.blue)}"></div>
+    <div><label><span class="dot" style="background:var(--red)"></span>Fazione RED</label><input id="fred" value="${esc(S.factions.red)}"></div><button class="b sm shrink" id="rfac" title="Nomi casuali">🎲</button><button class="b sm shrink" id="facstd">BLUE FORCES / RED FORCES</button><button class="b sm shrink" id="facflip" title="Il lato BLUE passa dall'altra parte del confine">⇄ Inverti i lati</button></div>${borderHtml()}` : ''}</div>`; }
 let BEDIT = false;
 function borderHtml() {
   const bd = borderGeom(); if (!bd) return ''; const iss = borderIssues();
@@ -3589,6 +3598,9 @@ function borderHtml() {
     ${BEDIT ? '<p style="font-size:12px;margin:6px 0 0;background:#eff6ff;border-radius:6px;padding:5px 8px">Trascina i punti ■ per spostarli; trascina o clicca i ＋ a metà dei tratti per aggiungere un punto; doppio clic (o tasto destro) su un punto per toglierlo. Oltre gli estremi la linea prosegue dritta.</p>' : ''}
     ${iss.length ? `<div class="warn" style="margin-top:6px">Dal lato sbagliato del confine: ${iss.map(esc).join(' · ')}. Spostali sulla mappa o correggi il confine.</div>` : ''}</div></div>`;
 }
+// after the scenario switch / side swap: the simple mission is rebuilt at the next step, an event regenerates its zones and texts (the adapted scenario keeps its flights)
+function facChanged() { if (isFree()) { FREE().built = 0; if (S.t) freeBuild(); } else if (GEN()) { S.zones = genZones(); S.background = genBackground(); if (S.t) toast('Scenario cambiato: rifai l\'adattamento (fase 3) per aggiornare i testi della missione'); }
+  save(); renderAll(); }
 function borderEditToggle() { BEDIT = !BEDIT; if (BEDIT && !((S.border || []).length >= 2)) { S.border = borderAuto(); save(); } renderPanel(); drawMap(); renderMapTools(); if (BEDIT) { toast('Modifica il confine sulla mappa'); const c = document.getElementById('bordercard'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'nearest' }); } }
 function drawBorderEdit(add) {
   if (!BEDIT || !borderGeom()) return; if (!((S.border || []).length >= 2)) S.border = borderAuto();
@@ -3856,7 +3868,7 @@ function wBody(id) {
   switch (id) {
     case 'ev': return `<p class="muted" style="margin-top:0">Scegli uno o più tipi (si possono combinare). "Composite Air Operation" è uno scenario operativo completo con tutte le minacce.</p>
       ${Object.entries(EVT_GROUPS).map(([gk, gl]) => `<div class="muted" style="font-size:11px;margin-top:6px">${gl}</div><div class="chips">${Object.entries(EVT).filter(([k, v]) => v.kind === gk).map(([k, v]) => `<label class="chip"><input type="checkbox" data-evt="${k}" ${evChosen() && evIds().includes(k) ? 'checked' : ''}>${esc(v.it)}</label>`).join('')}</div>`).join('')}
-      ${evChosen() && P.sober ? `<p class="muted" style="font-size:12px">${P.civil ? 'Evento civile: niente fazioni, minacce né spazio aereo riservato.' : 'Evento senza opposizione: niente fazioni, minacce o uso di armi.'}</p>` : ''}
+      ${evChosen() ? facSwitchHtml() : ''}
       ${varHtml()}`;
     case 'req': return `<p class="muted" style="margin-top:0">Ruoli richiesti ai partecipanti. Un ruolo tolto non viene assegnato e sparisce dai documenti.</p>${reqCard()}`;
     case 'th': return `<p class="muted" style="margin-top:0;font-size:12px">Il nome dell'evento (${esc(S.meta.op)}) è generato in automatico: lo cambi in Export.</p>
@@ -5133,6 +5145,7 @@ function freeStep3() { const F = FREE(), c = freeCands(), sel = freeZones(), q =
   ${sel.length ? `<div class="muted" style="font-size:11px;font-weight:700;letter-spacing:.05em;margin-top:6px">AREE SCELTE</div>${sel.map(z => row(z, dd(z), true)).join('')}` : `<p class="muted" style="font-size:12px">${freeNeedsArea() ? 'Nessuna area scelta.' : 'Nessuna area riservata: la missione si fa sulla rotta / vicino alla base.'}</p>`}
   ${c.filter(x => !selIds.has(x.z.id)).length ? `<div class="muted" style="font-size:11px;font-weight:700;letter-spacing:.05em;margin-top:8px">PROPOSTE</div>${c.filter(x => !selIds.has(x.z.id)).map(({ z }) => row(z, dd(z), false)).join('')}` : ''}
   <div style="margin-top:8px;position:relative"><label>Cerca un'altra area (nome o codice)</label><input id="faq" value="${esc(F.aq || '')}" placeholder="es. R21, R313, AT Toscana, D115" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="faqdd"><div id="faqdd" role="listbox" hidden></div></div>
+  ${facSwitchHtml(true)}
   <div class="card" style="margin-top:10px"><b>Area custom</b> <span class="muted" style="font-size:12px">– non pubblicata, posizionabile ovunque, attivata con NOTAM (il testo del NOTAM è nel pacchetto)</span>
   ${CUS().filter(c => c.free).map(c => `<div class="row" style="align-items:flex-end;flex-wrap:wrap;margin-top:4px"><div><label>Nome</label><input data-cus="${c.id}" data-cf="name" value="${esc(c.name)}"></div>${c.ctr ? `<div style="max-width:90px"><label>Raggio (NM)</label><input type="number" min="0.2" max="50" step="0.5" data-cus="${c.id}" data-cf="r" value="${c.r}"></div>` : ''}
     <div style="max-width:110px"><label>Limite inf.</label><input data-cus="${c.id}" data-cf="lower" value="${esc(c.lower)}" ${limOk(c.lower) ? '' : 'style="border-color:#dc2626"'}></div><div style="max-width:110px"><label>Limite sup.</label><input data-cus="${c.id}" data-cf="upper" value="${esc(c.upper)}" ${limOk(c.upper) ? '' : 'style="border-color:#dc2626"'}></div><button class="b sm shrink" data-cusdel="${c.id}">Elimina</button></div>`).join('')}
@@ -5470,6 +5483,7 @@ document.addEventListener('change', e => {
   if (id === 'casnothr') { casView().noThr = !t.checked; save(); drawMap(); return; }
   if (t.dataset && t.dataset.gauth) { gciAuth()[t.dataset.gauth] = t.checked; save(); return; }
   if (t.dataset && t.dataset.maplay) { mapLay()[t.dataset.maplay] = t.checked; save(); drawMap(); return; }
+  if (id === 'facon') { S.meta.factionsOn = t.checked; BEDIT = false; facChanged(); return; }
   if (id === 'deckfmt') { S.meta.deckFmt = t.value; save(); return; }
   if (id === 'authon') { S.meta.auth = t.checked; if (S.t) applyAuth(S.t); save(); renderPanel(); return; }
   if (id === 'bull') { setBull(t.value); save(); renderPanel(); drawMap(); return; }
@@ -5548,6 +5562,8 @@ document.addEventListener('click', e => {
     case 'aspauto': S.reserved = autoReserve(); save(); renderAll(); return;
     case 'resauto': S.resMode = 'auto'; S.reserved = autoReserve(); S.cor = autoCor(); save(); renderAll(); toast('Aree proposte dal generatore'); return;
     case 'bedit': borderEditToggle(); return;
+    case 'facstd': { const o = { ...S.factions }; S.factions = { blue: 'BLUE FORCES', red: 'RED FORCES' }; FAC_ED = null; if (S.background) S.background = S.background.split(o.blue).join(S.factions.blue).split(o.red).join(S.factions.red); save(); renderPanel(); drawMap(); return; }
+    case 'facflip': S.meta.facFlip = !S.meta.facFlip; S.border = null; BEDIT = false; facChanged(); toast(S.meta.facFlip ? 'Lati invertiti: BLUE dall\'altra parte del confine' : 'Lati come in origine'); return;
     case 'breset': S.border = null; BEDIT = false; save(); renderPanel(); drawMap(); toast('Confine automatico ripristinato'); return;
     case 'resman': toManual(); save(); renderAll(); toast('Selezioni tu le aree: il generatore non le cambia'); return;
     case 'zfon': case 'zfoff': { const set = new Set(S.reserved || []); document.querySelectorAll('tr[data-zrow]:not([hidden])').forEach(tr => t.id === 'zfon' ? set.add(tr.dataset.zrow) : set.delete(tr.dataset.zrow));
@@ -6903,6 +6919,7 @@ function buildPayload(includeBrief) {
   // public material never carries people's names or VIDs
   sc.roster = { pilots: (sc.roster.pilots || []).map(p => ({ id: p.id, typeRaw: p.typeRaw })), controllers: (sc.roster.controllers || []).map(c => ({ id: c.id, pref: c.pref })) };
   sc.cas = casPublic(sc.cas); sc.pr = prPublic(sc.pr); sc.sar = sarPublic(sc.sar); sc.aib = aibPublic(sc.aib);
+  if (PROF().sober) sc.factions = { blue: 'BLUE', red: 'RED' }; // scenario BLUE / RED off: no faction names in the public data (staff 8 Dec)
   if (sc.meta) { delete sc.meta.ramrod; delete sc.meta.sarneg; delete sc.meta.auth; } // authentication material never goes public
   if (sc.t) { delete sc.t.auth; if (sc.t.gci) delete sc.t.gci.auth; sc.t.spins = (sc.t.spins || []).map(x => /^Authentication: REQUIRED/.test(x) ? 'Authentication: REQUIRED (RAMROD given at the briefing).' : x); delete sc.t.cas; sc.t.warnings = []; sc.t.flights.forEach(f => f.pilots = []); sc.t.c2.forEach(c => { c.controller = /aircrew/.test(c.controller || '') ? 'Airborne C2' : isOpenCtl(c.controller) ? NOSTAFF : 'Assigned'; }); }
   if (sc.asp) sc.asp = { source: sc.asp.source, loaded: sc.asp.loaded, zones: RES(), freqs: [], bullseyes: bulSel(), tracks: [...pubTracks('AEW'), ...pubTracks('AAR')] }; // only the reserved areas, the event bullseye and the tracks the event uses
