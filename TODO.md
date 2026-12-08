@@ -2,7 +2,7 @@
 
 ## Next build
 
-(empty)
+- [ ] **Area point of the route in the cheapest place (staff 8 Dec).** The point of the DZ / custom or OPAREA area that the route adds by itself is placed once, when the route is still empty (right after departure), and then stays there: the points added later go after it, so the route zig-zags (LIPS → DZ → Vittorio Veneto → Ponte nelle Alpi → LIPS). Fix: while the user has not moved it (no ↑ / drag on it), at every change of the route the area point is put back where it adds the least distance (or after the point inside the area); once moved by hand it stays.
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
