@@ -2,7 +2,7 @@
 
 ## Next build
 
-(empty)
+- [ ] **Drag & drop snaps to place names too (staff 8 Dec).** Dragging a leg or a point of the route (and "+ Punti dalla mappa") snaps only to navigation points (`snapPt()` → `navNear()`), otherwise coordinates: places are never taken. Fix: with "Nomi delle località" on, a drop near a place label shown on the map (same snap radius) takes the place (`plPt()`); a navigation point at the same distance still wins. Test: drop near a visible place → route point = place name (VFR token without accents); switch off → coordinates / navigation point as before.
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
