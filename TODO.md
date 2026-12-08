@@ -2,7 +2,7 @@
 
 ## Next build
 
-(empty)
+- [ ] **Drop point = the custom DZ / LZ area** (staff 8 Dec, screenshot: objective "O1 DZ – DZ KESTREL" generated on the edge of the custom area "DZ 1": "sarebbe meglio sì"). When the work area of an AIRDROP / INSERT flight is a custom area of the free mission (DZ / LZ), the generated objective (drop / landing point) is placed at the centre of that area and takes its name (DZ 1); renaming / moving / resizing the area updates the point; the point stays draggable inside the area (a point moved by hand keeps its position while it stays inside the area). Published areas: unchanged, but never on the edge (at least 0.5 NM inside). Test.
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
