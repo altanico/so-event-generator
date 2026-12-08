@@ -2,8 +2,7 @@
 
 ## Next build
 
-- [ ] **Area point of the route in the cheapest place (staff 8 Dec).** The point of the DZ / custom or OPAREA area that the route adds by itself is placed once, when the route is still empty (right after departure), and then stays there: the points added later go after it, so the route zig-zags (LIPS → DZ → Vittorio Veneto → Ponte nelle Alpi → LIPS). Fix: while the user has not moved it (no ↑ / drag on it), at every change of the route the area point is put back where it adds the least distance (or after the point inside the area); once moved by hand it stays.
-- [ ] **Flight plan optional (staff 8 Dec).** A switch at the top of step "4 · Piano di volo" ("Genera il piano di volo", on by default, per flight). Off: no ICAO plan (field 7–18 card, paste box, plan text) and no flight-plan page / section in the outputs (mission pack, kneeboard, decks, area-booking e-mail keeps the area only); the route on the map stays for the briefing map and timings. Saved in the event file. Test: switch off → no FPL in the pack / kneeboard, switch on again → plan back unchanged.
+(empty)
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
@@ -46,6 +45,12 @@ Waiting for the data: the staff looks for the list of the Italian HEMS bases and
   - Route editor in the flight plan card: a list of the route points (symbol, name, type, coordinates, airway to the next point) with ▲ ▼ ✕ per row and a search box "Aggiungi punto" (type RIS… -> RISOM, VRP code / name, coordinates 4530N01230E); map and list stay in sync. On the map: click a navigation point -> popup "Aggiungi alla rotta" / "Sostituisci il punto n"; drag and insert on a leg stay; the route text (field 15) rebuilt from the list.
   - Symbols: ICAO Annex 4 standard (staff 21 Nov: no AIP GEN 2.3 legend needed).
   - Done as: map button "🧭 Navigazione ▾" opens the panel (master switch, 12 switches with their symbol: VOR / VOR-DME, VORTAC, TACAN / DME, NDB, en-route fixes, terminal fixes (off by default), FRA points, VRP, military points, military gates, lower airways, point names), counter of visible points / points appearing on zoom; choice saved in S.navL. ICAO Annex 4 SVG symbols (L.divIcon), names as labels from zoom 8 (navaids) / 9; tooltip with type, frequency, coordinates. With a flight plan open, click on a point -> popup "Aggiungi alla rotta di <cs>" (before the arrival point) or "Sostituisci il punto n". Route editor in the card: table of the points (symbol, name, type, coordinates, via) with ▲ ▼ ✕, search box "Aggiungi punto" (ident prefix, VRP / gate name, coordinates 4530N01230E / 453012N0123045E / 45.5 12.3; Enter adds the first result) and "Posizione". PDF / slide maps do not draw navigation points, so nothing to change there.
+
+## v1.56 build (8 Dec 2026) – done
+
+- [x] **Area point of the route in the cheapest place (staff 8 Dec).** The point of the DZ / custom or OPAREA area that the route adds by itself is placed once, when the route is still empty (right after departure), and then stays there: the points added later go after it, so the route zig-zags (LIPS → DZ → Vittorio Veneto → Ponte nelle Alpi → LIPS). Fix: while the user has not moved it (no ↑ / drag on it), at every change of the route the area point is put back where it adds the least distance (or after the point inside the area); once moved by hand it stays.
+- [x] **Flight plan optional (staff 8 Dec).** A switch at the top of step "4 · Piano di volo" ("Genera il piano di volo", on by default, per flight). Off: no ICAO plan (field 7–18 card, paste box, plan text) and no flight-plan page / section in the outputs (mission pack, kneeboard, decks, area-booking e-mail keeps the area only); the route on the map stays for the briefing map and timings. Saved in the event file. Test: switch off → no FPL in the pack / kneeboard, switch on again → plan back unchanged.
+- Done as: `routeAreaSync()` puts the automatic area point back at every change where it adds the least distance (near-tie ≤ 2 km: the later place, after the transit points), unless ordered by hand (↑ on it or on its neighbour sets `p.ord`); flight plan switch `data-fploff` at the top of the plan panel (`fplMan(f).noFpl`, saved in the event), `fplOn()` feeds `fplDocs()` (mission pack, decks, PDF), the plans text file, the published plans and the kneeboard "Flight plan" block; the route table / map / nav log stay. Tests: fploff.js; fpl.js adapted (area point may move).
 
 ## v1.55 build (8 Dec 2026) – done
 

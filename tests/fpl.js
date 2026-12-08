@@ -91,10 +91,10 @@ const n1=await page.evaluate(id=>APP.fplBuild(APP.S.t.flights.find(x=>x.id===id)
 await page.fill(`[data-fplq="${fid}"]`,'4530N01230E'); await page.waitForTimeout(150); await page.click(`#fplres-${fid} [data-fpladd]`); await page.waitForTimeout(200);
 r15=await page.evaluate(id=>APP.fplBuild(APP.S.t.flights.find(x=>x.id===id)).out.f15,fid); if(!/4530N01230E/.test(r15)) fail.push('coordinate point '+r15);
 const rows=await page.$$(`[data-rpdel^="${fid}|"]`); if(rows.length!==n1+1) fail.push('editor rows '+rows.length+' vs '+(n1+1));
-const before=await page.evaluate(id=>APP.fplBuild(APP.S.t.flights.find(x=>x.id===id)).pts.map(x=>x.name),fid);
-await page.click(`[data-rpup="${fid}|1"]`); await page.waitForTimeout(150);
-const after=await page.evaluate(id=>APP.fplBuild(APP.S.t.flights.find(x=>x.id===id)).pts.map(x=>x.name),fid); if(after[0]!==before[1]||after[1]!==before[0]) fail.push('move up '+JSON.stringify([before,after]));
-await page.click(`[data-rpdel="${fid}|0"]`); await page.waitForTimeout(150); if((await page.evaluate(id=>APP.fplBuild(APP.S.t.flights.find(x=>x.id===id)).pts.length,fid))!==before.length-1) fail.push('delete');
+const before=await page.evaluate(id=>APP.fplBuild(APP.S.t.flights.find(x=>x.id===id)).pts.filter(x=>!x.area).map(x=>x.name),fid); /* v1.56: the automatic area point moves to the cheapest place */
+await page.evaluate(id=>{ const R=APP.routeOf(APP.S.t.flights.find(x=>x.id===id)); const i=R.pts.findIndex(x=>x.name==='4530N01230E'); document.querySelector(`[data-rpup="${id}|${i}"]`).click(); },fid); await page.waitForTimeout(150);
+const after=await page.evaluate(id=>APP.fplBuild(APP.S.t.flights.find(x=>x.id===id)).pts.filter(x=>!x.area).map(x=>x.name),fid); if(after[0]!==before[1]||after[1]!==before[0]) fail.push('move up '+JSON.stringify([before,after]));
+await page.click(`[data-rpdel^="${fid}|"]`); /* v1.56: the first row with a delete button (the area point may be first) */ await page.waitForTimeout(150); if((await page.evaluate(id=>APP.fplBuild(APP.S.t.flights.find(x=>x.id===id)).pts.filter(x=>!x.area).length,fid))!==before.length-1) fail.push('delete '+JSON.stringify(await page.evaluate(id=>APP.fplBuild(APP.S.t.flights.find(x=>x.id===id)).pts.map(x=>x.name+(x.area?'*':'')),fid))+JSON.stringify(before));
 // map popup "add to route" path
 const pop=await page.evaluate(id=>{ const f=APP.S.t.flights.find(x=>x.id===id), p=APP.navRes('PES'); const n=APP.fplBuild(f).pts.length; APP.routeInsertBest(f,{id:p.id,name:p.id,pos:p.pos,k:p.k,x:p.x}); return [n, APP.fplBuild(f).pts.length, APP.fplBuild(f).out.f15]; },fid);
 if(pop[1]!==pop[0]+1||!/ PES /.test(pop[2])) fail.push('insert from map '+JSON.stringify(pop));
