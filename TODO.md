@@ -3,6 +3,7 @@
 ## Next build
 
 - [ ] **Area point of the route in the cheapest place (staff 8 Dec).** The point of the DZ / custom or OPAREA area that the route adds by itself is placed once, when the route is still empty (right after departure), and then stays there: the points added later go after it, so the route zig-zags (LIPS → DZ → Vittorio Veneto → Ponte nelle Alpi → LIPS). Fix: while the user has not moved it (no ↑ / drag on it), at every change of the route the area point is put back where it adds the least distance (or after the point inside the area); once moved by hand it stays.
+- [ ] **Flight plan optional (staff 8 Dec).** A switch at the top of step "4 · Piano di volo" ("Genera il piano di volo", on by default, per flight). Off: no ICAO plan (field 7–18 card, paste box, plan text) and no flight-plan page / section in the outputs (mission pack, kneeboard, decks, area-booking e-mail keeps the area only); the route on the map stays for the briefing map and timings. Saved in the event file. Test: switch off → no FPL in the pack / kneeboard, switch on again → plan back unchanged.
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
