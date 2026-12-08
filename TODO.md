@@ -2,7 +2,7 @@
 
 ## Next build
 
-- [ ] **Drag & drop snaps to place names too (staff 8 Dec).** Dragging a leg or a point of the route (and "+ Punti dalla mappa") snaps only to navigation points (`snapPt()` → `navNear()`), otherwise coordinates: places are never taken. Fix: with "Nomi delle località" on, a drop near a place label shown on the map (same snap radius) takes the place (`plPt()`); a navigation point at the same distance still wins. Test: drop near a visible place → route point = place name (VFR token without accents); switch off → coordinates / navigation point as before.
+(empty)
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
@@ -45,6 +45,11 @@ Waiting for the data: the staff looks for the list of the Italian HEMS bases and
   - Route editor in the flight plan card: a list of the route points (symbol, name, type, coordinates, airway to the next point) with ▲ ▼ ✕ per row and a search box "Aggiungi punto" (type RIS… -> RISOM, VRP code / name, coordinates 4530N01230E); map and list stay in sync. On the map: click a navigation point -> popup "Aggiungi alla rotta" / "Sostituisci il punto n"; drag and insert on a leg stay; the route text (field 15) rebuilt from the list.
   - Symbols: ICAO Annex 4 standard (staff 21 Nov: no AIP GEN 2.3 legend needed).
   - Done as: map button "🧭 Navigazione ▾" opens the panel (master switch, 12 switches with their symbol: VOR / VOR-DME, VORTAC, TACAN / DME, NDB, en-route fixes, terminal fixes (off by default), FRA points, VRP, military points, military gates, lower airways, point names), counter of visible points / points appearing on zoom; choice saved in S.navL. ICAO Annex 4 SVG symbols (L.divIcon), names as labels from zoom 8 (navaids) / 9; tooltip with type, frequency, coordinates. With a flight plan open, click on a point -> popup "Aggiungi alla rotta di <cs>" (before the arrival point) or "Sostituisci il punto n". Route editor in the card: table of the points (symbol, name, type, coordinates, via) with ▲ ▼ ✕, search box "Aggiungi punto" (ident prefix, VRP / gate name, coordinates 4530N01230E / 453012N0123045E / 45.5 12.3; Enter adds the first result) and "Posizione". PDF / slide maps do not draw navigation points, so nothing to change there.
+
+## v1.57 build (8 Dec 2026) – done
+
+- [x] **Drag & drop snaps to place names too (staff 8 Dec).** Dragging a leg or a point of the route (and "+ Punti dalla mappa") snaps only to navigation points (`snapPt()` → `navNear()`), otherwise coordinates: places are never taken. Fix: with "Nomi delle località" on, a drop near a place label shown on the map (same snap radius) takes the place (`plPt()`); a navigation point at the same distance still wins. Test: drop near a visible place → route point = place name (VFR token without accents); switch off → coordinates / navigation point as before.
+- Done as: `drawPlaces()` keeps the places whose label is on the map (`PLSHOWN`); `snapPt()` (leg drag, point drag, "+ Punti dalla mappa", first click) takes the shown place nearer than the nearest navigation point within the snap radius (`plPt()`), names off → as before. Test: places.js extended.
 
 ## v1.56 build (8 Dec 2026) – done
 

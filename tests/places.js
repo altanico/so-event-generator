@@ -13,6 +13,9 @@ const r=await page.evaluate(async()=>{ const o={f:[]}; await APP.navInit(); awai
   const L0=window.L, f0=L0.marker; let n=0; L0.marker=function(){ n++; return f0.apply(this,arguments); };
   APP.S.placesOn=false; n=0; APP.drawPlaces(); o.off=n; APP.S.placesOn=true; n=0; APP.drawPlaces(); o.on=n; L0.marker=f0;
   if(o.off!==0||o.on<1) o.f.push('labels '+o.off+'/'+o.on);
+  // v1.57: drag & drop of the route snaps to a place shown on the map (nearer than any navigation point); names off: not
+  { const q=APP.PLSHOWN.find(x=>!APP.navNear(x.pos,1)); if(!q) o.f.push('no shown place'); else { const at=[q.pos[0]+0.002,q.pos[1]+0.002], a=APP.snapPt(at,3); if(a.k!=='P'||a.name!==APP.plPt(q).name) o.f.push('snap to place '+JSON.stringify(a));
+    APP.S.placesOn=false; const b=APP.snapPt(at,3); if(b.k==='P') o.f.push('snap with names off '+b.name); APP.S.placesOn=true; } }
   // flight plan: search buttons, VFR name / IFR coordinates, paste
   const f=APP.S.t.flights[0]; APP.TAB='fpl'; APP.S.fplSel=f.id; APP.renderAll();
   APP.fplPasteApply(f,'(FPL-TEST1-VM\n-2EUFI/M-SDFGRY/S\n-LIPS1000\n-N0120VFR PAESE CASTELFRANCO VENETO\n-LIPS0100)'); const R=APP.routeOf(f); o.pts=R.pts.map(p=>p.k+':'+p.name);
