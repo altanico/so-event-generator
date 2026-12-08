@@ -923,6 +923,13 @@ function autoReserve00() { const g = geom(), real = S.asp && S.asp.source !== 'd
   return [...new Set(sel.map(z => z.id))]; }
 const inRes = p => { const r = RES(); return !r.length || r.some(z => pip(p, z.poly)); };
 const zoneAt = p => RES().find(z => pip(p, z.poly));
+// a drop / landing point never on the edge of its area (staff 8 Dec): at least 0.5 NM inside, moved towards the centre
+function edgeKm(p, poly) { const o = p, k = Math.cos(o[0] * Math.PI / 180) * 111.32, xy = q => [(q[1] - o[1]) * k, (q[0] - o[0]) * 110.57];
+  let m = Infinity; for (let i = 0; i < poly.length; i++) { const [ax, ay] = xy(poly[i]), [bx, by] = xy(poly[(i + 1) % poly.length]), dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, u = l ? Math.max(0, Math.min(1, (-ax * dx - ay * dy) / l)) : 0; m = Math.min(m, Math.hypot(ax + u * dx, ay + u * dy)); } return m; }
+function resInset(p) { const z = RES().find(q => q.poly && pip(p, q.poly)); if (!z) return p; const c = z.ctr || centroid(z.poly); let q = p;
+  for (let i = 0; i < 14 && (edgeKm(q, z.poly) < 0.5 * NMK || !pip(q, z.poly)); i++) q = [q[0] + (c[0] - q[0]) * 0.25, q[1] + (c[1] - q[1]) * 0.25]; return [+q[0].toFixed(5), +q[1].toFixed(5)]; }
+// missione semplice: the drop / landing point of a custom DZ / LZ area is its centre and takes its name; a point moved by hand inside the area stays (staff 8 Dec)
+function freeObjSync(c) { if (!S.t || !c) return; S.t.objectives.filter(o => o.cusArea === c.id).forEach(o => { o.name = c.name; if (!o.man || !pip(o.pos, c.poly)) { o.pos = (c.ctr || centroid(c.poly)).slice(); o.man = false; } }); }
 function sampleRes(center, rKm) {
   if (!RES().length) return randIn(center, rKm);
   for (let i = 0; i < 300; i++) { const p = randIn(center, rKm); if (inRes(p)) return p; }
@@ -1745,8 +1752,8 @@ function generateElements(flights) {
     ['LOGISTICS', 'Rifornimento previsto ma nessun trasporto / elicottero']])
     if (S.cats.includes(cat) && !CATS[cat].tasks.some(t => by(t).length)) warnings.push(msg + ': minaccia omessa.');
   // Mobility
-  by('AIRDROP').forEach(fl => O('DZ', zc('LOGISTICS', 0.5), { flight: fl.id, name: `DZ ${pick(WORDS)}` }));
-  by('INSERT').forEach(fl => O('LZ', zc('LOGISTICS', 0.6), { flight: fl.id, name: `LZ ${pick(WORDS)}` }));
+  by('AIRDROP').forEach(fl => O('DZ', resInset(zc('LOGISTICS', 0.5)), { flight: fl.id, name: `DZ ${pick(WORDS)}` }));
+  by('INSERT').forEach(fl => O('LZ', resInset(zc('LOGISTICS', 0.6)), { flight: fl.id, name: `LZ ${pick(WORDS)}` }));
   by('AIRLIFT').forEach(fl => { const b = [...S.blueBases].sort((a, c) => dist(ap(a) || g.front, g.front) - dist(ap(c) || g.front, g.front))[0]; O('ALIFT', ap(b) || g.front, { flight: fl.id, name: `Airlift to ${b}` }); });
   by('RECCE').forEach(fl => O('RECCE', zc(S.cats.includes('GROUND') ? 'GROUND' : 'IADS', 0.5), { flight: fl.id, name: `Recce area ${pick(WORDS)}` }));
   // SHORAD background
@@ -3379,8 +3386,8 @@ function initMap() {
   MAP = L.map('map', { zoomControl: true }).setView([v[0], v[1]], v[2]);
   MAP.createPane('land'); MAP.getPane('land').style.zIndex = 350;
   MAP.createPane('bulls'); MAP.getPane('bulls').style.zIndex = 450; // bullseyes above the areas (overlay pane 400) so they can be clicked
-  MAP.attributionControl.addAttribution('Map data: amCharts geodata / Natural Earth · relief: Copernicus DEM GLO-90 · hospital helipads © OpenStreetMap contributors (ODbL)');
-  MAP.on('moveend', () => { drawRelief(MAP); if (S && S.navOn) drawNav(); });
+  MAP.attributionControl.addAttribution('Map data: amCharts geodata / Natural Earth · relief: Copernicus DEM GLO-90 · hospital helipads © OpenStreetMap contributors (ODbL) · places: GeoNames (CC BY 4.0)');
+  MAP.on('moveend', () => { drawRelief(MAP); if (S && S.navOn) drawNav(); drawPlaces(); });
   if (LAND) drawLandLayer();
   LAYERS = L.layerGroup().addTo(MAP);
   MAP.on('click', e => onMapClick([+e.latlng.lat.toFixed(5), +e.latlng.lng.toFixed(5)]));
@@ -3498,8 +3505,8 @@ function drawMap(fit) {
     add(L.marker(bd.redLbl, { interactive: false, icon: L.divIcon({ className: '', html: `<div style="color:#b91c1c;font:700 11px Poppins,sans-serif;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff">RED · ${esc(S.factions.red)}</div>` }) })); } }
   if (isFree() && MODE === 'staff' && FREE().step === 3) CUS().filter(c => c.free && (FREE().areas || []).includes(c.id)).forEach(c => { // custom area of a free mission: drag the centre to move it
     const o = c.ctr || centroid(c.poly), m = add(L.marker(o, { draggable: true, zIndexOffset: 900, icon: L.divIcon({ className: '', html: `<div style="background:#b45309;color:#fff;border-radius:4px;padding:1px 6px;font:700 11px sans-serif;white-space:nowrap;border:2px solid #fff;transform:translate(-50%,-50%);display:inline-block">✥ ${esc(c.name)}</div>`, iconSize: [0, 0] }) }));
-    m.bindTooltip(`${esc(c.name)} – trascina per spostare l'area`); m.on('dragend', e => { const ll = e.target.getLatLng(), d = [ll.lat - o[0], ll.lng - o[1]]; c.poly = c.poly.map(p => [+(p[0] + d[0]).toFixed(5), +(p[1] + d[1]).toFixed(5)]); if (c.ctr) c.ctr = [+ll.lat.toFixed(5), +ll.lng.toFixed(5)]; FREE().built = 0; save(); renderPanel(); drawMap(); }); });
-  drawRoutes(add); drawNav();
+    m.bindTooltip(`${esc(c.name)} – trascina per spostare l'area`); m.on('dragend', e => { const ll = e.target.getLatLng(), d = [ll.lat - o[0], ll.lng - o[1]]; c.poly = c.poly.map(p => [+(p[0] + d[0]).toFixed(5), +(p[1] + d[1]).toFixed(5)]); if (c.ctr) c.ctr = [+ll.lat.toFixed(5), +ll.lng.toFixed(5)]; S.t && S.t.objectives.filter(o => o.cusArea === c.id).forEach(o => { o.pos = [+(o.pos[0] + d[0]).toFixed(5), +(o.pos[1] + d[1]).toFixed(5)]; }); FREE().built = 0; save(); renderPanel(); drawMap(); }); });
+  drawRoutes(add); drawNav(); drawPlaces();
   // bases
   if (lay('bases')) { S.blueBases.forEach(i => { if (AIRPORTS[i] && AIRPORTS[i][3] !== 'EXT') apMarker(add, i, { big: isFree() }); });
   RB().forEach(i => apMarker(add, i, { red: true })); }
@@ -3550,7 +3557,7 @@ function drawMap(fit) {
       drag(add(L.marker(t.pos, { draggable: true, icon: icon(t.status === 'AVOID' ? '#b45309' : '#dc2626', t.id.slice(1), `${t.id} ${TT[t.type].short}`, 'diamond', 18) })), p => t.pos = p).bindPopup(() => popupFor('threat', t));
     }
     for (const o of (casThrHidden() || !lay('thr') ? [] : S.t.objectives)) { if (o.r) add(L.circle(o.pos, { radius: o.r * 1000, color: '#2563eb', weight: 1.5, dashArray: '5 5', fillOpacity: .08 })); }
-    for (const o of (casThrHidden() || !lay('thr') ? [] : S.t.objectives)) drag(add(L.marker(o.pos, { draggable: true, icon: icon('#2563eb', o.id.slice(1), `${o.id} ${OBJT[o.type].short}`, 'circle', 18) })), p => o.pos = p).bindPopup(() => popupFor('obj', o));
+    for (const o of (casThrHidden() || !lay('thr') ? [] : S.t.objectives)) drag(add(L.marker(o.pos, { draggable: true, icon: icon('#2563eb', o.id.slice(1), `${o.id} ${OBJT[o.type].short}`, 'circle', 18) })), p => { o.pos = p; o.man = true; }).bindPopup(() => popupFor('obj', o));
   }
   if (fit) fitMission();
 }
@@ -3645,7 +3652,8 @@ function mapWinHtml(w) {
   if (w === 'style') return head('Vale anche per le mappe di PDF e slide') + `<div class="mtwbody">${MSTYLES.map(([k, l]) => { const dis = k !== 'clean' && k !== 'dark' && !DEM.on, on = mapStyle() === k;
     const sw = { clean: 'linear-gradient(135deg,#eef2f6,#fff)', relief: 'linear-gradient(135deg,#d9d4c7,#f3efe6)', tint: 'linear-gradient(135deg,#a7c08f,#e9d9a6)', dark: 'linear-gradient(135deg,#1e293b,#334155)' }[k];
     const d = { clean: 'Solo coste e confini: ideale ad alta quota', relief: 'Ombreggiatura del terreno', tint: 'Rilievo colorato per altitudine', dark: 'Sfondo scuro per il briefing' }[k];
-    return `<label class="mtopt${on ? ' on' : ''}${dis ? ' dis' : ''}"><input type="radio" name="mstyle" data-mstyle="${k}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''} style="width:auto"><span class="mtsw" style="background:${sw}"></span><span><b>${esc(l.replace(/^Sfondo: /, '').replace(/^./, c => c.toUpperCase()))}</b><br><span class="muted" style="font-size:11.5px">${dis ? 'Dati del terreno in caricamento…' : d}</span></span></label>`; }).join('')}</div>`;
+    return `<label class="mtopt${on ? ' on' : ''}${dis ? ' dis' : ''}"><input type="radio" name="mstyle" data-mstyle="${k}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''} style="width:auto"><span class="mtsw" style="background:${sw}"></span><span><b>${esc(l.replace(/^Sfondo: /, '').replace(/^./, c => c.toUpperCase()))}</b><br><span class="muted" style="font-size:11.5px">${dis ? 'Dati del terreno in caricamento…' : d}</span></span></label>`; }).join('')}
+    <label class="mtopt${S.placesOn ? ' on' : ''}" style="margin-top:6px"><input type="checkbox" id="placeson" ${S.placesOn ? 'checked' : ''} style="width:auto"><span><b>Nomi delle località</b><br><span class="muted" style="font-size:11.5px">Città e paesi in base allo zoom (GeoNames); nei piani di volo, clic su un nome per aggiungerlo alla rotta</span></span></label></div>`;
   if (w === 'cap') return head('Posizione, orientamento e dati delle CAP') + `<div class="mtwbody">${capWinHtml()}</div>`;
   if (w === 'nav') return head(TAB === 'fpl' ? 'Si apre da sola nei piani di volo' : 'VOR, NDB, fix, VRP, punti militari, aerovie') + `<div class="mtwbody">${navPanelHtml()}</div>`;
   const g = addModes(), drawing = ADDMODE === 'th:draw' || ADDMODE === 'cus:draw', act = g.flatMap(x => x[1]).find(x => x[0] === ADDMODE);
@@ -3670,7 +3678,7 @@ document.addEventListener('click', e => { const t = e.target.closest('[data-mapw
   if (t.dataset.bordtool) { if (TAB !== 'scenario') { TAB = 'scenario'; renderAll(); } borderEditToggle(); return; }
   if (t.dataset.mapwin) { MAPWIN = MAPWIN === t.dataset.mapwin ? null : t.dataset.mapwin; renderMapTools(); return; }
   if (t.dataset.addmode != null) { ADDMODE = ADDMODE === t.dataset.addmode ? '' : t.dataset.addmode; renderMapTools(); } });
-document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.mstyle) { S.mapStyle = e.target.dataset.mstyle; save(); applyMapStyle(); renderMapTools(); } });
+document.addEventListener('change', e => { if (e.target.id === 'placeson') { S.placesOn = e.target.checked; save(); placesInit(); drawPlaces(); renderMapTools(); return; } if (e.target.dataset && e.target.dataset.mstyle) { S.mapStyle = e.target.dataset.mstyle; save(); applyMapStyle(); renderMapTools(); } });
 // complete reset: current event, imported sectorfile points, airspace source, filters, drawing / edit modes; saved events and settings (API URL, aliases) stay
 // new empty mission (header "+ Nuova missione", saved-missions window): first screen; unsaved changes -> confirm in the page (staff 22 Nov)
 function newMissionNow() {
@@ -4226,7 +4234,7 @@ let LOOPEN = ''; // flight whose loadout editor is open
 const NOSTAFF = '-', isOpenCtl = c => !c || /not staffed/.test(c) || String(c).trim() === '-' || String(c).trim() === '—';
 const milName = id => String(id || '').replace(/^[^-]*-/, '');
 let NAV = null, NAVG = null, NAVL = null; // navigation database (data/navdb.json), airway graph, map layer
-async function navInit() { try { const r = await fetch('data/navdb.json', { cache: 'no-cache' }); if (!r.ok) return; const j = await r.json();
+async function navInit() { placesInit(); try { const r = await fetch('data/navdb.json', { cache: 'no-cache' }); if (!r.ok) return; const j = await r.json();
   const pts = j.pts.map(([id, la, lo, k, x], i) => ({ id, pos: [la, lo], k, x: x || '', i })), by = {};
   pts.forEach(p => { (by[p.id] = by[p.id] || []).push(p); if (p.k === 'M' && p.id.includes('-')) { const n = milName(p.id); (by[n] = by[n] || []).push(p); } }); // PA-BRAVO also found as BRAVO (pasted plans)
   NAV = { pts, by, awy: j.awy || {}, manual: j.manual || [], airac: j.airac || '', src: j.src || '', acc: j.acc || null,
@@ -4250,7 +4258,7 @@ const icaoLL = p => { const f = (v, w, h) => { const a = Math.abs(v); let d = Ma
   return f(p[0], 2, p[0] >= 0 ? 'N' : 'S') + f(p[1], 3, p[1] >= 0 ? 'E' : 'W'); };
 // field 15 token of a route point: published / valid ident, otherwise coordinates (military gates and long names)
 // VFR legs (staff 4 Dec, real Italian military plans): the point by its name, also with spaces (GATE EAST, SPRESIANO); coordinates only without a name
-const fplTokV = p => p.area ? p.name : p.k === 'M' && p.id ? milName(p.id) : p.k === 'G' ? String(p.name || '').toUpperCase() : p.k === 'R' && p.x ? String(p.x).toUpperCase() : p.id && /^[A-Z][A-Z0-9]{1,4}$/.test(p.id) ? p.id : p.name && !COORD_RE.test(p.name) && /[A-Z]{2}/.test(p.name) && !/^\d/.test(p.name) ? String(p.name).toUpperCase() : icaoLL(p.pos);
+const fplTokV = p => p.area ? p.name : p.k === 'P' ? p.name : p.k === 'M' && p.id ? milName(p.id) : p.k === 'G' ? String(p.name || '').toUpperCase() : p.k === 'R' && p.x ? String(p.x).toUpperCase() : p.id && /^[A-Z][A-Z0-9]{1,4}$/.test(p.id) ? p.id : p.name && !COORD_RE.test(p.name) && /[A-Z]{2}/.test(p.name) && !/^\d/.test(p.name) ? String(p.name).toUpperCase() : icaoLL(p.pos);
 const fplTok = p => p.area ? p.name : p.k === 'M' && p.id ? milName(p.id) : p.id && p.k !== 'G' && /^[A-Z][A-Z0-9]{1,4}$/.test(p.id) ? p.id : icaoLL(p.pos);
 const hhmm = min => { min = Math.max(0, Math.round(min)); return String(Math.floor(min / 60) % 100).padStart(2, '0') + String(min % 60).padStart(2, '0'); };
 const fplH = () => { const m = String(S.meta.hHour || '').match(/(\d{1,2})[:.]?(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
@@ -4468,6 +4476,26 @@ function navPanelHtml() { const L0 = navLay(), on = !!(S && S.navOn);
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;${on ? '' : 'opacity:.45'}">${NAVL_KEYS.map(([k, l, c]) => `<label style="display:flex;gap:5px;align-items:center;margin:0;font-weight:400;white-space:nowrap"><input type="checkbox" data-navl="${k}" style="width:auto" ${L0[k] ? 'checked' : ''} ${on ? '' : 'disabled'}>${c ? navSvg(c, 16) : k === 'awy' ? '<svg width="16" height="16"><line x1="1" y1="12" x2="15" y2="4" stroke="#64748b" stroke-width="1.5"/></svg>' : '<b style="width:16px;text-align:center">Aa</b>'}${l}</label>`).join('')}</div>
     <div class="muted" id="navcount" style="font-size:11.5px;margin-top:4px">${on ? '' : 'Spento.'}</div>
     <div class="muted" style="font-size:11px">Simboli ICAO (Annesso 4). "Punti di interesse FRA" cambia solo il simbolo: un fix che è anche punto FRA diventa un triangolo pieno. Le aerovie si accendono da sole quando una rotta ha un tratto IGAT. Con un piano di volo aperto, clic su un punto → "Aggiungi alla rotta" (rotta vuota o "+ Punti dalla mappa": aggiunto subito).</div></div>`; }
+// ---- place names (staff 8 Dec): GeoNames towns / cities from data/places.json (tools/places_build.py), labels by zoom, also flight-plan points ----
+let PLACES = null, PLACEL = null, PLACES_P = null;
+function placesInit() { if (PLACES || PLACES_P) return PLACES_P || Promise.resolve(PLACES);
+  PLACES_P = fetch('data/places.json').then(r => r.ok ? r.json() : { p: [] }).then(d => { PLACES = (d.p || []).map(([n, la, lo, pop, cc]) => ({ n, pos: [la, lo], pop, cc })); PLACES_P = null; if (S && S.placesOn) drawPlaces(); return PLACES; }).catch(() => { PLACES = []; PLACES_P = null; return PLACES; });
+  return PLACES_P; }
+const plTok = p => String(p.n).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); // VFR plan token: no accents
+const plMinPop = z => z <= 6 ? 400000 : z <= 7 ? 100000 : z <= 8 ? 30000 : z <= 9 ? 8000 : z <= 10 ? 2500 : 0;
+const plPt = p => ({ id: '', name: plTok(p), pos: p.pos.slice(), k: 'P', x: p.n });
+function drawPlaces() { if (!MAP || typeof L === 'undefined') return; if (!PLACEL) PLACEL = L.layerGroup().addTo(MAP); PLACEL.clearLayers();
+  if (!S || !S.placesOn) return; if (!PLACES) { placesInit(); return; }
+  const z = MAP.getZoom ? MAP.getZoom() : 8, bb = MAP.getBounds ? MAP.getBounds() : null, mp = plMinPop(z), boxes = [], fs = routeEditOn() ? fplSelF() : null; let n = 0;
+  const px = p => MAP.latLngToContainerPoint ? MAP.latLngToContainerPoint(p) : null;
+  for (const p of PLACES) { if (p.pop < mp) break; if (bb && !bb.contains(p.pos)) continue; const c = px(p.pos), w = 8 + p.n.length * 6.2, big = p.pop >= 100000;
+    if (c) { const b = [c.x - 3, c.y - 8, c.x + w, c.y + 8]; if (boxes.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) continue; boxes.push(b); }
+    const m = L.marker(p.pos, { keyboard: false, zIndexOffset: -900, interactive: !!fs, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div style="position:absolute;left:-3px;top:-3px;white-space:nowrap;pointer-events:${fs ? 'auto' : 'none'};font:${big ? 700 : 500} ${big ? 12 : 10.5}px Poppins,sans-serif;color:#334155;text-shadow:0 0 2px #fff,0 0 3px #fff,0 0 3px #fff"><span style="display:inline-block;width:5px;height:5px;border-radius:50%;background:#334155;margin-right:3px;vertical-align:middle"></span>${esc(p.n)}</div>` }) }).addTo(PLACEL);
+    if (fs) { m.bindTooltip(`${esc(p.n)} (${esc(p.cc)}) – clic per aggiungerla alla rotta di ${esc(fs.cs)}`); m.on('click', () => routeAppend(fs, plPt(p))); }
+    if (++n >= 260) break; } }
+function placeSearch(q, near) { q = plTok({ n: q }); if (q.length < 3 || !PLACES) return []; const r = PLACES.filter(p => plTok(p).startsWith(q)); if (near) r.sort((a, b) => dist(a.pos, near) - dist(b.pos, near)); return r.slice(0, 6); }
+function placeByName(t, near) { if (!PLACES) return null; const q = plTok({ n: t }); if (q.length < 3) return null; const c = PLACES.filter(p => plTok(p) === q); if (!c.length) return null;
+  const p = near ? c.sort((a, b) => dist(a.pos, near) - dist(b.pos, near))[0] : c[0]; return !near || dist(p.pos, near) < 100 * NMK ? p : null; }
 function drawNav() { if (!MAP || typeof L === 'undefined') return; if (!NAVL) NAVL = L.layerGroup().addTo(MAP); NAVL.clearLayers(); const cnt = document.getElementById('navcount');
   if (!S || !S.navOn || !NAV || MODE !== 'staff' || mapOv()) { if (cnt && S && S.navOn && !NAV) cnt.textContent = 'Dati di navigazione in caricamento…'; return; }
   const L0 = navLay(), z = MAP.getZoom ? MAP.getZoom() : 8, bb = MAP.getBounds ? MAP.getBounds() : null, inB = p => !bb || bb.contains(p), add = l => l.addTo(NAVL);
@@ -4528,10 +4556,11 @@ const areaByTok = t => { t = String(t || '').toUpperCase(); const A = areaZones(
 function areaSearch(q) { q = String(q || '').trim().toUpperCase().replace(/[\s-]/g, ''); if (q.length < 2) return [];
   const k = z => [fplArea(z), z.id.replace(/[\s-]/g, '').toUpperCase(), z.id.replace(/^LI-/, '').replace(/[\s-]/g, '').toUpperCase()];
   return areaZones().filter(z => k(z).some(x => x.startsWith(q) || x.includes(q))).sort((a, b) => fplArea(a).length - fplArea(b).length).slice(0, 6); }
-function fplResHtml(f, q) { const P = routeOf(f).pts, near = P.length ? P[Math.floor(P.length / 2)].pos : routeEnds(f)[0], r = navSearch(q, near), A = areaSearch(q);
+function fplResHtml(f, q) { const P = routeOf(f).pts, near = P.length ? P[Math.floor(P.length / 2)].pos : routeEnds(f)[0], r = navSearch(q, near), A = areaSearch(q), PL = placeSearch(q, near);
   const ab = A.map(z => `<button class="b sm" data-fpladd="${f.id}|a|${esc(z.id)}" title="Area ${esc(z.id)}${z.name ? ' – ' + esc(z.name) : ''}: punto della rotta al centro dell'area (solo tratte OAT; campo 15 + OPAREA/ nel campo 18)" style="border-color:#7c3aed;color:#6d28d9">▦ ${esc(fplArea(z))}</button>`).join('');
-  if (!r.length && !A.length) return String(q || '').trim().length >= 2 ? '<span class="muted" style="font-size:12px">Nessun punto trovato.</span>' : '';
-  return ab + r.map(x => x.coord ? `<button class="b sm" data-fpladd="${f.id}|c|${x.coord.join(',')}">⌖ ${icaoLL(x.coord)}</button>` : `<button class="b sm" data-fpladd="${f.id}|p|${x.p.i}" title="${esc(navTypeTxt(x.p))} · ${icaoLL(x.p.pos)}">${navSvgP(x.p, 14)} ${esc(navName(x.p))}</button>`).join(''); }
+  const pb = PL.map(p => `<button class="b sm" data-fpladd="${f.id}|l|${PLACES.indexOf(p)}" title="Località ${esc(p.n)} (${esc(p.cc)}, ${p.pop} ab.): sulle tratte VFR esce con il nome, sulle IFR in coordinate" style="border-color:#64748b">● ${esc(p.n)} <span class="muted">${esc(p.cc)}</span></button>`).join('');
+  if (!r.length && !A.length && !PL.length) return String(q || '').trim().length >= 2 ? '<span class="muted" style="font-size:12px">Nessun punto trovato.</span>' : '';
+  return ab + r.map(x => x.coord ? `<button class="b sm" data-fpladd="${f.id}|c|${x.coord.join(',')}">⌖ ${icaoLL(x.coord)}</button>` : `<button class="b sm" data-fpladd="${f.id}|p|${x.p.i}" title="${esc(navTypeTxt(x.p))} · ${icaoLL(x.p.pos)}">${navSvgP(x.p, 14)} ${esc(navName(x.p))}</button>`).join('') + pb; }
 function renderPanel() {
   const p = $('#panel'), top = p.scrollTop, wy = window.scrollY, keep = {}; p.querySelectorAll('[data-keep]').forEach(el => keep[el.dataset.keep] = el.scrollTop);
   p.innerHTML = MODE === 'staff' && S && S.kind === '' ? kindChooserHtml() : isFree() && TAB !== 'fpl' ? freeHtml() : (isFree() ? '<button class="b sm shrink" data-tab="scenario" style="margin-bottom:6px">← Torna al pacchetto</button>' : '') + ({ scenario: renderScenario, cas: renderCas, pr: renderPR, sar: renderSAR, aib: renderAIB, roster: renderRoster, tailor: renderTailor, fpl: renderFpl, export: renderExport }[TAB] || renderScenario)() +
@@ -4664,7 +4693,7 @@ function freeFlights() { const out = [], F = FREE(), boat = F.mis === 'NAV' && (
 function freePrep() { const F = FREE(); if (F.areas == null) { const c = freeCands(); F.areas = freeNeedsArea() && c.length ? [c[0].z.id] : []; F.built = 0; freeAibBase(); } if (!F.built) freeBuild(); }
 let FREEB = false;
 function freeBuild() { if (FREEB) return false; FREEB = true; try { return freeBuild0(); } finally { FREEB = false; } }
-function freeBuild0() { const F = FREE(), mis = freeMis(F.mis); if (!mis || !F.flights.length) return false; freePlaces();
+function freeBuild0() { const F = FREE(), mis = freeMis(F.mis); if (!mis || !F.flights.length) return false; freePlaces(); const oldObj = (S.t && S.t.objectives) || []; /* before setTheatre clears S.t */
   const zs = freeZones(), bases = [...new Set(F.flights.flatMap(f => [f.dep, f.arr]).filter(b => AIRPORTS[b]))];
   const pts = [...bases.map(ap), ...zs.flatMap(z => z.poly), ...Object.values(fplStore().man).flatMap(m => ((m.route && m.route.pts) || []).map(p => p.pos))], la = pts.map(p => p[0]), lo = pts.map(p => p[1]), pad = zs.length ? 0.35 : 0.9;
   const poly = [[Math.min(...la) - pad, Math.min(...lo) - pad], [Math.min(...la) - pad, Math.max(...lo) + pad], [Math.max(...la) + pad, Math.max(...lo) + pad], [Math.max(...la) + pad, Math.min(...lo) - pad]].map(p => p.map(v => +v.toFixed(3)));
@@ -4681,6 +4710,8 @@ function freeBuild0() { const F = FREE(), mis = freeMis(F.mis); if (!mis || !F.f
   if (flights.some(f => f.task === 'QRA')) qraSetup(flights);
   const el = generateElements(flights); if (!F.thr) el.threats = el.threats.filter(x => x.status === 'TARGET' && x.flight && flights.some(f => f.id === x.flight)); // simulated threats off: only the targets of the flights
   S.t = { flights, ...el, c2: buildC2(flights, assigned), ...buildTexts(flights, assigned, el) };
+  { const cz = zs.filter(z => z.custom && z.free && z.dz && z.poly); if (cz.length) S.t.objectives.filter(o => ['DZ', 'LZ'].includes(o.type) && o.flight).forEach((o, i) => { const z = cz[Math.min(i, cz.length - 1)], old = oldObj.find(q => q.cusArea === z.id && q.man);
+    o.cusArea = z.id; o.name = z.name; if (old && pip(old.pos, z.poly)) { o.pos = old.pos; o.man = true; } else o.pos = (z.ctr || centroid(z.poly)).slice(); }); }
   assignFreqs(true); loApply(S.t); applyCAS(S.t); applyPR(S.t); applySAR(S.t); applyAIB(S.t); capEnsure(); capManApply(S.t); fitAirspace(S.t); applyGCI(S.t); aarApply(S.t); gcaApply(S.t); applyAuth(S.t); fitAirspace(S.t); casDeconfAll();
   if (F.mis === 'CALIB') calApply(S.t);
   if (F.routeOld && flights[0]) { const R0 = routeOf(flights[0]); R0.pts = F.routeOld.pts || []; R0.legs = F.routeOld.legs || []; delete F.routeOld; routeOf(flights[0]); } // v1.30 navigation route → flight plan of the first flight
@@ -5034,8 +5065,8 @@ function f15Route(f15, f, defType) { const tk = String(f15 || '').toUpperCase().
     if (/^(STAY\d|[A-Z0-9]+\/\d{4}$)/.test(t) && !/\/[NKM]\d/.test(t)) continue;
     let chg = null; const sl = t.indexOf('/'); if (sl > 0) { chg = t.slice(sl + 1); t = t.slice(0, sl); }
     if (t === 'AMC' || t === 'CTR') continue; // AMC = the area is AMC-manageable, CTR = leaving / joining the control zone (staff 4 Dec)
-    if (!chg) { let mw = null, k = 3; for (; k >= 2; k--) { if (i + k <= tk.length && !tk.slice(i, i + k).some(x => x.includes('/'))) mw = navByName(tk.slice(i, i + k).join(' '), near()); if (mw) break; } // names with spaces (GATE EST, …)
-      if (mw) { push(rpPt(mw)); i += k - 1; continue; } }
+    if (!chg) { let mw = null, k = 3; for (; k >= 2; k--) { if (i + k <= tk.length && !tk.slice(i, i + k).some(x => x.includes('/'))) mw = navByName(tk.slice(i, i + k).join(' '), near()) || (k > 1 ? placeByName(tk.slice(i, i + k).join(' '), near()) : null); if (mw) break; } // names with spaces (GATE EST, …)
+      if (mw) { push(mw.n ? plPt(mw) : rpPt(mw)); i += k - 1; continue; } }
     const za = areaByTok(t) || (/^[A-Z]\d/.test(t) ? areaByTok('LI' + t) : null); if (za && !chg) { push(areaPt(za, true)); continue; } /* Italian area in a pasted field 15 (OAT convention, staff 4 Dec) */
     const m = t.match(COORD_RE); let p = null;
     if (m) { const la = (+m[1] + (+m[2] || 0) / 60) * (m[3] === 'S' ? -1 : 1), lo = (+m[4] + (+m[5] || 0) / 60) * (m[6] === 'W' ? -1 : 1); p = { id: '', name: t, pos: [+la.toFixed(4), +lo.toFixed(4)], k: '' }; }
@@ -5046,7 +5077,7 @@ function f15Route(f15, f, defType) { const tk = String(f15 || '').toUpperCase().
       continue; }
     else if (/^[A-Z]{2,5}\d[A-Z]$/.test(t) && !navRes(t)) continue; // SID / STAR name: kept as written
     else if (/^[A-Z]{1,3}\d{1,4}$/.test(t) && !navRes(t)) { warn.push(`aerovia ${t} non presente nei dati di navigazione: tratto disegnato in linea retta`); continue; }
-    else { const q = navRes(t, near()) || navByName(t, near()); if (q && dist(q.pos, near()) < 400 * NMK) p = rpPt(q); else { const ad = apByName(t, near()); if (ad) p = { id: '', name: t, pos: [AIRPORTS[ad][1], AIRPORTS[ad][2]], k: '', ad }; } }
+    else { const q = navRes(t, near()) || navByName(t, near()); if (q && dist(q.pos, near()) < 400 * NMK) p = rpPt(q); else { const ad = apByName(t, near()); if (ad) p = { id: '', name: t, pos: [AIRPORTS[ad][1], AIRPORTS[ad][2]], k: '', ad }; else { const pl = placeByName(t, near()); if (pl) p = plPt(pl); } } }
     if (p) push(p); else warn.push(`punto non trovato: ${t} (resta nel campo 15, non è sulla mappa)`);
     if (chg) { const v = lvOf(chg); if (v === 'VFR') ifr = false; else if (v != null) lvl = v; } }
   legs.push(cur()); return { pts, legs, warn, spd }; }
@@ -5342,7 +5373,7 @@ document.addEventListener('click', e => { const t = e.target.closest('[data-fpl1
   if (d.fplpasteok) { const f = fp(d.fplpasteok), ta = document.querySelector(`[data-fplpaste="${d.fplpasteok}"]`); if (f && ta) fplPasteApply(f, ta.value); return; }
   if (d.fplundo) { const f = fp(d.fplundo); if (f) fplPasteUndo(f); return; }
   if (d.fplclear) { const f = fp(d.fplclear); return routeSet(f, R => { R.pts = []; R.legs = R.legs.slice(0, 1); }); }
-  if (d.fpladd) { const [id, k, v] = d.fpladd.split('|'), f = fp(id); if (!f) return; let pt; if (k === 'a') { const z = areaZones().find(q => q.id === v); if (!z) return; if (routeOf(f).pts.some(p => p.area === z.id)) return toast(`${fplArea(z)} è già nella rotta`); pt = areaPt(z, true); } else pt = k === 'c' ? rpCoord(v.split(',').map(Number)) : rpPt(NAV.pts[+v]); routeAppend(f, pt); toast(`${pt.name} aggiunto alla rotta`); } });
+  if (d.fpladd) { const [id, k, v] = d.fpladd.split('|'), f = fp(id); if (!f) return; let pt; if (k === 'l') { const q = PLACES && PLACES[+v]; if (!q) return; pt = plPt(q); } else if (k === 'a') { /* l = place (GeoNames), p = navigation point */ const z = areaZones().find(q => q.id === v); if (!z) return; if (routeOf(f).pts.some(p => p.area === z.id)) return toast(`${fplArea(z)} è già nella rotta`); pt = areaPt(z, true); } else pt = k === 'c' ? rpCoord(v.split(',').map(Number)) : rpPt(NAV.pts[+v]); routeAppend(f, pt); toast(`${pt.name} aggiunto alla rotta`); } });
 // calibration: aerodrome to check, radio aid, runway, landing (v1.33)
 const calArr = () => { const F = FREE(), c = CAL(); F.flights.forEach(x => { x.arr = c.land === 'ad' && c.ad ? c.ad : x.dep; }); F.built = 0; };
 document.addEventListener('click', e => { const t = e.target.closest('[data-calad],[data-calaid]'); if (!t || !S || !isFree()) return; const c = CAL();
@@ -5428,7 +5459,7 @@ document.addEventListener('change', e => {
   if (t.dataset.mp) { mpGet()[t.dataset.mp] = t.value; save(); return; }
   if (t.dataset.evt) { setEvents([...document.querySelectorAll('[data-evt]')].filter(x => x.checked).map(x => x.dataset.evt)); WOPEN = 'ev'; if (!GEN() && S.resMode === 'auto' && !cusLocked()) { S.reserved = autoReserve(); S.cor = corPick(); } if (GEN()) { S.zones = genZones(); S.background = genBackground(); S.t = null; } save(); renderAll(true); return; }
   if (t.id === 'cuslock') { S.cusLock = t.checked; if (S.cusLock) S.reserved = cusLocked() ? cusLocked().map(c => c.id) : S.reserved; save(); renderPanel(); drawMap(); return; }
-  if (t.dataset.cus) { const c = CUS().find(x => x.id === t.dataset.cus); if (c && t.dataset.cf === 'r') { c.r = Math.max(0.2, Math.min(50, +t.value || 2)); if (c.ctr) c.poly = circPoly(c.ctr, c.r); save(); renderPanel(); drawMap(); return; } if (c) { const f = t.dataset.cf; c[f] = f === 'name' ? t.value.toUpperCase() : ['lower', 'upper'].includes(f) ? limNorm(t.value) : t.value.trim(); save(); renderPanel(); drawMap(); } return; }
+  if (t.dataset.cus) { const c = CUS().find(x => x.id === t.dataset.cus); if (c && t.dataset.cf === 'r') { c.r = Math.max(0.2, Math.min(50, +t.value || 2)); if (c.ctr) c.poly = circPoly(c.ctr, c.r); freeObjSync(c); save(); renderPanel(); drawMap(); return; } if (c) { const f = t.dataset.cf; c[f] = f === 'name' ? t.value.toUpperCase() : ['lower', 'upper'].includes(f) ? limNorm(t.value) : t.value.trim(); if (c.free) freeObjSync(c); save(); renderPanel(); drawMap(); } return; }
   if (t.dataset.ncfg) { const c = notamCfg(); c[t.dataset.ncfg] = ['series', 'fir'].includes(t.dataset.ncfg) ? t.value.toUpperCase().trim() : +t.value; save(); renderPanel(); return; }
   if (t.dataset.aibg) { const c = aibCfg(); c[t.dataset.aibg] = ['req', 'fmt'].includes(t.dataset.aibg) ? t.value : Math.max(1, +t.value || 1); save(); renderPanel(); return; }
   if (t.dataset.aib && S.aib) { const sc = S.aib.list.find(x => x.id === t.dataset.aib); if (!sc) return; const f = t.dataset.cf;
@@ -5682,6 +5713,13 @@ async function renderMap(mode, opt = {}) {
   const dot = (p, col, s = 7) => { const [x, y] = P(p); c.beginPath(); c.arc(x, y, s, 0, 7); c.fillStyle = col; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.stroke(); };
   const line = (pts2, col, w, dash) => { c.beginPath(); pts2.forEach((p, i) => { const [x, y] = P(p); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.setLineDash(dash || []); c.strokeStyle = col; c.lineWidth = w; c.stroke(); c.setLineDash([]); };
 
+  if (S.placesOn) { await placesInit(); const mp = plMinPop(z), boxes = []; let n = 0; // place names (GeoNames) under the mission symbols
+    for (const p of PLACES || []) { if (p.pop < mp) break; const [x, y] = P(p.pos); if (x < 0 || y < 0 || x > W || y > H) continue; const big = p.pop >= 100000, fs = big ? 15 : 12;
+      c.font = `${big ? 'bold ' : ''}${fs}px ${LT ? 'Poppins, Arial' : 'Arial'}`; const w = c.measureText(p.n).width + 10, b = [x - 4, y - fs, x + w, y + 5];
+      if (boxes.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) continue; boxes.push(b);
+      c.beginPath(); c.arc(x, y, 2.6, 0, 7); c.fillStyle = LT ? '#475569' : '#cbd5e1'; c.fill(); c.lineWidth = 3; c.strokeStyle = LT ? 'rgba(255,255,255,.9)' : 'rgba(0,0,0,.7)'; c.strokeText(p.n, x + 5, y + 4); c.fillText(p.n, x + 5, y + 4);
+      if (++n >= 220) break; }
+    c.font = `11px Arial`; c.fillStyle = LT ? '#64748b' : '#94a3b8'; c.fillText('Places: GeoNames (CC BY 4.0)', W - 180, H - 22); }
   { const bd = borderGeom(); if (bd) { const fp = (pts2, col) => { c.beginPath(); pts2.forEach((p, k) => { const [x, y] = P(p); k ? c.lineTo(x, y) : c.moveTo(x, y); }); c.closePath(); c.fillStyle = col; c.fill(); };
     fp(bd.red, LT ? 'rgba(220,38,38,.07)' : 'rgba(239,68,68,.10)'); fp(bd.blue, LT ? 'rgba(37,99,235,.05)' : 'rgba(59,130,246,.07)'); line(bd.line, LT ? '#7f1d1d' : '#fca5a5', 3.5, [16, 8]);
     { const [x, y] = P(bd.blueLbl); label('BLUE · ' + S.factions.blue, x - 50, y, LT ? '#1d4ed8' : '#bfdbfe', 15); } { const [x, y] = P(bd.redLbl); label('RED · ' + S.factions.red, x - 50, y, LT ? '#b91c1c' : '#fecaca', 15); } } }
@@ -7161,7 +7199,7 @@ radInit().then(() => { if (S && S.t && MODE === 'staff' && (TAB === 'fpl' || isF
 navInit().then(() => { NAVG = null; AWYIDX = null; if (MAP && S && S.navOn) drawNav(); if ((TAB === 'fpl' || isFree()) && MODE === 'staff' && S) { renderPanel(); drawMap(); } });
 demInit().then(() => { demRefresh(); if (MAP) { applyMapStyle(); renderMapTools(); } }); loadLand(); loadAip().then(() => { if (MODE !== 'staff' || !S) return; if (AIPDATA && (!S.asp || ['demo', 'none'].includes(S.asp.source)) && !GEN()) defaultAirspace(); renderAll(); });
 levelInit(); renderEvBadge();
-window.APP = { AC, onMapClick, dist, freeNotamList, circPoly, areaJoinTok, fplMan, routeHas, drawMap, mapLayList, mapOv, routeAreaSync, deckGci, pdfDeckSave, deckFmt, gciControl, gciPositions, authFix, gciAuth, RAMRODS, ABORT_ON, reqTasks, redHeld, redCands, copyTxt, genFlights, genT, FT, capRow, capLoop, fixParse, fixSuggest, capFixApply, capList, capForeseen, capEnsure, capStationsAir, capSet, capAdd, capDel, capReset, capManApply, capWinHtml, capCan, capWarn, magOf, trueOf, get CAPSEL() { return CAPSEL; }, LIBF, freeSearch, fplParse, f15Route, fplPasteApply, fplPasteUndo, routeUnits, freeC2Sync, fplBuild, navPopup, tacVhf, fileBase, opTitle, get NAVL() { return NAVL; }, newMissionNow, freeName, calChk, ap, basesSet, borderSide, get ZF() { return ZF; }, get BEDIT() { return BEDIT; }, RB, calApply, calOk, CAL_FAC, csFromList, csFpl, get CSN() { return CSN; }, heliList, set HELI(v) { HELI = v; }, apSvg, apKind, radPts, radWarn, get RAD() { return RAD; }, routeMapClick, freeMapZones, routeDrop, routeSync, routeOf, routeInsertBest, routeInsertAt, routeDel, routeMove, routeSet, kneeboardPdf, navProc, snapPt, awyBetween, fplSelF, navIgat, navLayFor, routeEditOn, fplPanelHtml, legT, fplDocTxt, drawNav, routeLegs, fplFromRoute, freeZones, freeAreaToggle, freeSearch, freeAreaWarn, freeMapClick, LEGT, setLevel, levelInit, sha256hex, LEVEL_KEYS, get LEVEL() { return LEVEL; }, evStrip, evFile, evOpenFile, effLevel, evLevel, isHq, addPilot, buildPayload, freePrep, newScenario, genIntroTxt, FREE, freeBuild, freeCands, exportKneeboard, bookMail, kindChooserHtml, isInternal, isSog, KIND, loDefault, loTxt, loApply, loSet, loAG, STORES, wpnOf, LIB, ADEP, NOBASE, SCHOOL, baseOk, baseWarn, accOf, baseAcc, baseApp, baseTwr, baseGca, zoneAts, zoneAtsTxt, recChain, recTxt, gcaApply, gcaOn, proposeC2, c2Card, notamList, POS, get NAV() { return NAV; }, navSvgP, navTypeTxt, NAVL_DEF, aspCard, atAreas, navSearch, navCls, navSvg, navLay, fplResHtml, get MAPWIN() { return MAPWIN; }, fplBuild, fplSuggest, fplWork, fplAll, fplTextFile, fplStore, navInit, get NAV() { return NAV; }, navNear, navRes, pubRef, pubCor, icaoLL, awyPath, navGraph, casSnapPub, renderFpl, drawNav, get TAB() { return TAB; }, set TAB(v) { TAB = v; }, ROLE_GROUPS, baseOk, baseInfo, syncBases, basesFromList, assignBases, aarWin, aarApply, aarSetTrack, tl, casSchedule, casDocJ, casDocJtacs, casReattack, casTaskById, assignCAS, mapStyle, applyMapStyle, reliefImg, drawRelief, DEM, demInit, demLoad, demRefresh, demFill, elevM, elevFt, elevMaxLine, runProfile, runScore, casTerrainIPs, limNorm, limOk, cusOverlaps, cusFromParts, notamList, casView, casVis, holdInside, casFit, holdAxis, holdLeg, wpnChoices, offsetSuggest, offsetBand, casDone, egress: casEgress, egrOpts, khGroups, khLabel, khPt, holdAnchor, casWheelIPs, casNorm, exportJtacPack, casHoldCheck, casDeconf, casDeconfAll, casMovePt, casHold, casHoldShape, keyhole, bullPos, authOn, ramrod, applyAuth, bullNear, zonePickHtml, bullSelHtml, bullShown, setBull, pubTracks, supportRow, autoReserve, exportGciPack, exportAarPack, VARIANTS, varToggle, aarSys, aarFits, gciCs, lvOk, holdLoop, aarNear, trkToggle, thChosen, mkTheatre, theatre, setTheatre, fullReset, get ADDMODE() { return ADDMODE; }, wSteps, wOpen, set WOPEN(v) { WOPEN = v; }, get WREACH() { return WREACH; }, borderGeom, borderSide, borderIssues, borderAuto, get BEDIT() { return BEDIT; }, AIRPORTS, cusLocked, manualRes, zonesAt, mapZones, zonePickHtml, ZF, zfList, zfMatch, cusFinishDraw, cusFromParts, cusFromScenario, notamList, AIP: () => AIPDATA, cfgIssues, activeConfigs, fixConfigs, setEvents, PROF, EVT, parsePointsJson, parseSector, setPoints, POINTS: () => POINTS, geom, trkInArea, pickTrack, TRK, containmentIssues, RES, assignFreqs, issueRevision, parseAirspace, setAirspace, route, buildPayload, buildPublicHtml, renderPublic, get PUB() { return PUB; }, set PUB(v) { PUB = v; }, get MODE() { return MODE; }, loadDemo, exportMasterplan, buildMasterplanPdf, mpAssets, get LAND() { return LAND; }, set LAND(v) { LAND = v; }, get S() { return S; }, set S(v) { S = v; }, generateGeneric, tailor, parseLines, parseCSV, importCSV, guessField, resolveType, deckGeneric, deckBrief, renderAll };
+window.APP = { AC, renderMap, placesInit, placeSearch, placeByName, plPt, drawPlaces, get PLACES() { return PLACES; }, onMapClick, dist, freeNotamList, circPoly, areaJoinTok, fplMan, routeHas, drawMap, mapLayList, mapOv, routeAreaSync, deckGci, pdfDeckSave, deckFmt, gciControl, gciPositions, authFix, gciAuth, RAMRODS, ABORT_ON, reqTasks, redHeld, redCands, copyTxt, genFlights, genT, FT, capRow, capLoop, fixParse, fixSuggest, capFixApply, capList, capForeseen, capEnsure, capStationsAir, capSet, capAdd, capDel, capReset, capManApply, capWinHtml, capCan, capWarn, magOf, trueOf, get CAPSEL() { return CAPSEL; }, LIBF, freeSearch, fplParse, f15Route, fplPasteApply, fplPasteUndo, routeUnits, freeC2Sync, fplBuild, navPopup, tacVhf, fileBase, opTitle, get NAVL() { return NAVL; }, newMissionNow, freeName, calChk, ap, basesSet, borderSide, get ZF() { return ZF; }, get BEDIT() { return BEDIT; }, RB, calApply, calOk, CAL_FAC, csFromList, csFpl, get CSN() { return CSN; }, heliList, set HELI(v) { HELI = v; }, apSvg, apKind, radPts, radWarn, get RAD() { return RAD; }, routeMapClick, freeMapZones, routeDrop, routeSync, routeOf, routeInsertBest, routeInsertAt, routeDel, routeMove, routeSet, kneeboardPdf, navProc, snapPt, awyBetween, fplSelF, navIgat, navLayFor, routeEditOn, fplPanelHtml, legT, fplDocTxt, drawNav, routeLegs, fplFromRoute, freeZones, freeAreaToggle, freeSearch, freeAreaWarn, freeMapClick, LEGT, setLevel, levelInit, sha256hex, LEVEL_KEYS, get LEVEL() { return LEVEL; }, evStrip, evFile, evOpenFile, effLevel, evLevel, isHq, addPilot, buildPayload, freePrep, newScenario, genIntroTxt, FREE, freeBuild, freeCands, exportKneeboard, bookMail, kindChooserHtml, isInternal, isSog, KIND, loDefault, loTxt, loApply, loSet, loAG, STORES, wpnOf, LIB, ADEP, NOBASE, SCHOOL, baseOk, baseWarn, accOf, baseAcc, baseApp, baseTwr, baseGca, zoneAts, zoneAtsTxt, recChain, recTxt, gcaApply, gcaOn, proposeC2, c2Card, notamList, POS, get NAV() { return NAV; }, navSvgP, navTypeTxt, NAVL_DEF, aspCard, atAreas, navSearch, navCls, navSvg, navLay, fplResHtml, get MAPWIN() { return MAPWIN; }, fplBuild, fplSuggest, fplWork, fplAll, fplTextFile, fplStore, navInit, get NAV() { return NAV; }, navNear, navRes, pubRef, pubCor, icaoLL, awyPath, navGraph, casSnapPub, renderFpl, drawNav, get TAB() { return TAB; }, set TAB(v) { TAB = v; }, ROLE_GROUPS, baseOk, baseInfo, syncBases, basesFromList, assignBases, aarWin, aarApply, aarSetTrack, tl, casSchedule, casDocJ, casDocJtacs, casReattack, casTaskById, assignCAS, mapStyle, applyMapStyle, reliefImg, drawRelief, DEM, demInit, demLoad, demRefresh, demFill, elevM, elevFt, elevMaxLine, runProfile, runScore, casTerrainIPs, limNorm, limOk, cusOverlaps, cusFromParts, notamList, casView, casVis, holdInside, casFit, holdAxis, holdLeg, wpnChoices, offsetSuggest, offsetBand, casDone, egress: casEgress, egrOpts, khGroups, khLabel, khPt, holdAnchor, casWheelIPs, casNorm, exportJtacPack, casHoldCheck, casDeconf, casDeconfAll, casMovePt, casHold, casHoldShape, keyhole, bullPos, authOn, ramrod, applyAuth, bullNear, zonePickHtml, bullSelHtml, bullShown, setBull, pubTracks, supportRow, autoReserve, exportGciPack, exportAarPack, VARIANTS, varToggle, aarSys, aarFits, gciCs, lvOk, holdLoop, aarNear, trkToggle, thChosen, mkTheatre, theatre, setTheatre, fullReset, get ADDMODE() { return ADDMODE; }, wSteps, wOpen, set WOPEN(v) { WOPEN = v; }, get WREACH() { return WREACH; }, borderGeom, borderSide, borderIssues, borderAuto, get BEDIT() { return BEDIT; }, AIRPORTS, cusLocked, manualRes, zonesAt, mapZones, zonePickHtml, ZF, zfList, zfMatch, cusFinishDraw, cusFromParts, cusFromScenario, notamList, AIP: () => AIPDATA, cfgIssues, activeConfigs, fixConfigs, setEvents, PROF, EVT, parsePointsJson, parseSector, setPoints, POINTS: () => POINTS, geom, trkInArea, pickTrack, TRK, containmentIssues, RES, assignFreqs, issueRevision, parseAirspace, setAirspace, route, buildPayload, buildPublicHtml, renderPublic, get PUB() { return PUB; }, set PUB(v) { PUB = v; }, get MODE() { return MODE; }, loadDemo, exportMasterplan, buildMasterplanPdf, mpAssets, get LAND() { return LAND; }, set LAND(v) { LAND = v; }, get S() { return S; }, set S(v) { S = v; }, generateGeneric, tailor, parseLines, parseCSV, importCSV, guessField, resolveType, deckGeneric, deckBrief, renderAll };
 </script>
 </body>
 </html>

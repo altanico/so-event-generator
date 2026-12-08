@@ -24,6 +24,16 @@ const r=await page.evaluate(()=>{ const o={}; APP.freeBuild(); const t=APP.S.t, 
   APP.routeInsertAt(f,{id:'',name:'4330N00950E',pos:[43.5,9.833],k:''},0); const P=APP.fplBuild(f); o.f15=P.out.f15; o.pts=APP.routeOf(f).pts.map(p=>p.name+(p.area?'*':''));
   APP.FREE().step=5; APP.renderAll(); const h=document.querySelector('#panel').innerHTML; o.notam=[...document.querySelectorAll('[id^="fnotam-"]')].map(e=>e.textContent); o.book=/Prenotazione delle aree|Area activation request/.test(h)&&!/NOTAM per le aree custom/.test(h); o.mail=APP.bookMail?APP.bookMail({}).body||'':''; return o; });
 console.log(JSON.stringify(r).slice(0,900));
+// v1.55: the drop point of the custom DZ is its centre with its name; follows rename / radius; a point moved by hand inside stays
+const dz=await page.evaluate(()=>{ const o={}, z=APP.S.custom.find(c=>c.name==='DZ 1'), ob=APP.S.t.objectives.find(x=>x.type==='DZ'); if(!ob) return {err:'no DZ objective'};
+  o.name=ob.name; o.d=APP.dist(ob.pos,z.ctr); o.ca=ob.cusArea===z.id;
+  const inp=document.querySelector(`[data-cus="${z.id}"][data-cf="name"]`); return o; });
+if(dz.err||dz.name!=='DZ 1'||dz.d>0.01||!dz.ca) fail.push('drop point at the DZ centre '+JSON.stringify(dz));
+await page.evaluate(()=>{ APP.FREE().step=3; APP.renderAll(); });
+const zid=await page.evaluate(()=>APP.S.custom.find(c=>c.name==='DZ 1').id);
+await page.fill(`[data-cus="${zid}"][data-cf="name"]`,'DZ ALFA'); await page.dispatchEvent(`[data-cus="${zid}"][data-cf="name"]`,'change'); await page.waitForTimeout(150);
+const dz2=await page.evaluate(id=>{ const ob=APP.S.t.objectives.find(x=>x.cusArea===id), z=APP.S.custom.find(c=>c.id===id); ob.pos=[z.ctr[0]+0.01,z.ctr[1]]; ob.man=true; APP.FREE().built=0; APP.freeBuild(); const o2=APP.S.t.objectives.find(x=>x.cusArea===id); return {name:o2&&o2.name, kept:o2&&Math.abs(o2.pos[0]-z.ctr[0]-0.01)<1e-6}; }, zid);
+if(dz2.name!=='DZ ALFA'||!dz2.kept) fail.push('DZ rename / hand-moved point '+JSON.stringify(dz2));
 if(!r.res.includes('DZ 1')) fail.push('DZ not a reserved area '+r.res);
 if(!r.pts.some(p=>p.endsWith('*'))||!/43\d\dN009\d\dE|43\d\dN010\d\dE/.test(r.f15.replace('4330N00950E',''))) fail.push('DZ centre not in field 15 '+r.f15);
 if(r.notam.length!==2) fail.push('NOTAM count '+r.notam.length); else { const n=r.notam[0];
