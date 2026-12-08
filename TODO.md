@@ -2,7 +2,10 @@
 
 ## Next build
 
-(empty)
+- [ ] **BLUE / RED scenario optional and always editable, in every mission** (staff 8 Dec: "la possibilità di scegliere se avere o togliere lo scenario red/blue e di poterlo modificare sempre in qualsiasi missione, semplice o complessa. non sempre è necessario").
+  - **Switch "Scenario BLUE / RED"** (`S.meta.factionsOn`) in every mode: missione semplice (step 1–3, near the mission type) and events (Scenario tab). Off = no factions, no BLUE / RED line, no FLOT, no faction names in the outputs (briefing, kneeboard, masterplan, decks, public page, map), as the civil / sober events; threats and targets stay possible (simulated threats switch unchanged) but without sides. Default: on for combat missions (CAS, Strike / SEAD, Interception, AEW / Air Defence, Maritime, CSAR), off for air mobility, medical, SAR, firefighting, navigation, calibration; the user's choice wins and is saved with the event.
+  - **Always editable** when on, simple or complex mission: on the map "Modifica confine" (drag / add / delete the points of the line, as in the events today), "Inverti i lati" (which side is BLUE), names of the two factions editable (generated names, or typed; "BLUE FORCES / RED FORCES" as a quick option). In the simple mission this is a small card in step 3 ("Scenario") with the switch, the edit button and the two names.
+  - Event file: the switch, the line and the names travel with the scenario. Test.
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
