@@ -2,7 +2,7 @@
 
 ## Next build
 
-(empty)
+- [ ] **Tooltip on the theatre boundary (staff 9 Dec).** The black dashed theatre polygon of the events gets a hover tooltip ("Teatro delle operazioni: <name> – la zona dell'evento usata per proporre aree, bersagli e minacce; non è un'area da prenotare"). Only the stroke reacts (fill none), so clicks inside the theatre still reach the map; click on the line does nothing. Test: the theatre polygon has a tooltip and no fill.
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
