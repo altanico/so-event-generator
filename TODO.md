@@ -2,7 +2,7 @@
 
 ## Next build
 
-- [ ] **Area point of the route deletable (staff 9 Dec).** The point that the route adds by itself for a DZ / custom / work area (centre of the area) stays added by default, but the ✕ is shown on its row too and it can be removed (also double click on the map); once removed, `routeAreaSync()` does not add it again for that area (`M.noArea[]` per flight, saved in the event; cleared when the area is removed from the mission or added back by hand from the point search / "+ Punti dalla mappa"). The area stays in the mission and in field 18 (OPAREA / STS); the route may pass anywhere. Test: delete the DZ point → gone after a rebuild, plan without the centre coordinates, OPAREA kept; add the area back from the search → point back.
+(empty)
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
@@ -45,6 +45,11 @@ Waiting for the data: the staff looks for the list of the Italian HEMS bases and
   - Route editor in the flight plan card: a list of the route points (symbol, name, type, coordinates, airway to the next point) with ▲ ▼ ✕ per row and a search box "Aggiungi punto" (type RIS… -> RISOM, VRP code / name, coordinates 4530N01230E); map and list stay in sync. On the map: click a navigation point -> popup "Aggiungi alla rotta" / "Sostituisci il punto n"; drag and insert on a leg stay; the route text (field 15) rebuilt from the list.
   - Symbols: ICAO Annex 4 standard (staff 21 Nov: no AIP GEN 2.3 legend needed).
   - Done as: map button "🧭 Navigazione ▾" opens the panel (master switch, 12 switches with their symbol: VOR / VOR-DME, VORTAC, TACAN / DME, NDB, en-route fixes, terminal fixes (off by default), FRA points, VRP, military points, military gates, lower airways, point names), counter of visible points / points appearing on zoom; choice saved in S.navL. ICAO Annex 4 SVG symbols (L.divIcon), names as labels from zoom 8 (navaids) / 9; tooltip with type, frequency, coordinates. With a flight plan open, click on a point -> popup "Aggiungi alla rotta di <cs>" (before the arrival point) or "Sostituisci il punto n". Route editor in the card: table of the points (symbol, name, type, coordinates, via) with ▲ ▼ ✕, search box "Aggiungi punto" (ident prefix, VRP / gate name, coordinates 4530N01230E / 453012N0123045E / 45.5 12.3; Enter adds the first result) and "Posizione". PDF / slide maps do not draw navigation points, so nothing to change there.
+
+## v1.59 build (9 Dec 2026) – done
+
+- [x] **Area point of the route deletable (staff 9 Dec).** The point that the route adds by itself for a DZ / custom / work area (centre of the area) stays added by default, but the ✕ is shown on its row too and it can be removed (also double click on the map); once removed, `routeAreaSync()` does not add it again for that area (`M.noArea[]` per flight, saved in the event; cleared when the area is removed from the mission or added back by hand from the point search / "+ Punti dalla mappa"). The area stays in the mission and in field 18 (OPAREA / STS); the route may pass anywhere. Test: delete the DZ point → gone after a rebuild, plan without the centre coordinates, OPAREA kept; add the area back from the search → point back.
+- Done as: ✕ on every route row (area point too) and double click on the purple area label; `routeDel()` records the automatic area point in `M.noArea`, `routeAreaSync()` skips those areas and forgets ids no longer in the mission; the area id token is no longer pushed into field 15 when the user removed the point; the point search offers the custom areas of a simple mission (`areaZones()` + `CUS().filter(c => c.free)`, `areaPt()` at the centre in coordinates). Tests: areadel.js; fpl.js adapted.
 
 ## v1.58 build (9 Dec 2026) – done
 
