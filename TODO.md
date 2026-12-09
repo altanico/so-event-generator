@@ -2,7 +2,7 @@
 
 ## Next build
 
-(empty)
+- [ ] **Area coordinates in the "Area" table (staff 9 Dec).** Kneeboard, mission pack, decks / PDF briefing and public page (custom NOTAM areas only there): a "Coordinates" line / column for every area of the mission. Circle (custom DZ / LZ): "Circle radius 2.0 NM centred 462624N 0122312E". Polygon with up to 8 vertices: the vertices in order, ICAO degrees-minutes-seconds (462624N 0122312E – …). Bigger polygons (published areas drawn with arcs): centre + "lateral limits as published (AIP ENR 5.x / SUP)". Same format as the NOTAM text of the custom area. Test: custom DZ → centre and radius in the kneeboard and the pack; polygon area → vertices.
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
