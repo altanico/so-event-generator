@@ -2,7 +2,7 @@
 
 ## Next build
 
-(empty)
+- [ ] **Simple mission: C2 / frequencies only for the roles actually flown (staff 9 Dec).** An airdrop mission lists LIZZ_AAR_CTR 136.430 "AAR coordination": `PROF()` adds AEW and AAR as optional support roles to every combat event (for the complex events, where they can be staffed), and `proposeC2()` turns them into C2 positions even in a simple mission where no flight has them. Fix: in a simple mission `proposeC2()` takes the roles from the mission's flights (AAR position only with a tanker / receiver flight, JTAC with CAS, RCC with CSAR, NVY with naval roles); complex events unchanged. Test: airdrop → no LIZZ_AAR_CTR in C2 / frequencies / pack / kneeboard; AAR mission → still there.
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
