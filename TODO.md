@@ -2,7 +2,7 @@
 
 ## Next build
 
-- [ ] **Move the event custom areas on the map (staff 9 Dec).** Event custom circle (and drawn polygon): a drag handle at the centre (as in the simple missions) moves the whole area; the circle keeps its radius, the polygon its shape; NOTAM, reserved areas, coordinates and the scenario follow. Shown when the event custom areas card is open (scenario tab), not in the export overview. Test: drag the centre → `ctr` and every vertex moved by the same offset, NOTAM centre updated.
+(empty)
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
@@ -45,6 +45,11 @@ Waiting for the data: the staff looks for the list of the Italian HEMS bases and
   - Route editor in the flight plan card: a list of the route points (symbol, name, type, coordinates, airway to the next point) with ▲ ▼ ✕ per row and a search box "Aggiungi punto" (type RIS… -> RISOM, VRP code / name, coordinates 4530N01230E); map and list stay in sync. On the map: click a navigation point -> popup "Aggiungi alla rotta" / "Sostituisci il punto n"; drag and insert on a leg stay; the route text (field 15) rebuilt from the list.
   - Symbols: ICAO Annex 4 standard (staff 21 Nov: no AIP GEN 2.3 legend needed).
   - Done as: map button "🧭 Navigazione ▾" opens the panel (master switch, 12 switches with their symbol: VOR / VOR-DME, VORTAC, TACAN / DME, NDB, en-route fixes, terminal fixes (off by default), FRA points, VRP, military points, military gates, lower airways, point names), counter of visible points / points appearing on zoom; choice saved in S.navL. ICAO Annex 4 SVG symbols (L.divIcon), names as labels from zoom 8 (navaids) / 9; tooltip with type, frequency, coordinates. With a flight plan open, click on a point -> popup "Aggiungi alla rotta di <cs>" (before the arrival point) or "Sostituisci il punto n". Route editor in the card: table of the points (symbol, name, type, coordinates, via) with ▲ ▼ ✕, search box "Aggiungi punto" (ident prefix, VRP / gate name, coordinates 4530N01230E / 453012N0123045E / 45.5 12.3; Enter adds the first result) and "Posizione". PDF / slide maps do not draw navigation points, so nothing to change there.
+
+## v1.63 build (9 Dec 2026) – done
+
+- [x] **Move the event custom areas on the map (staff 9 Dec).** Event custom circle (and drawn polygon): a drag handle at the centre (as in the simple missions) moves the whole area; the circle keeps its radius, the polygon its shape; NOTAM, reserved areas, coordinates and the scenario follow. Shown when the event custom areas card is open (scenario tab), not in the export overview. Test: drag the centre → `ctr` and every vertex moved by the same offset, NOTAM centre updated.
+- Done as: in `drawMap()` (events, staff, scenario view, not the export overview) a pink "✥ name" handle at the centre of each custom circle / drawn polygon; `cusMove(c, d)` shifts every vertex and the circle centre. Test: areacoord.js extended.
 
 ## v1.62.1 fix (9 Dec 2026) – done
 

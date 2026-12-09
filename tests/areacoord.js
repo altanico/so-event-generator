@@ -23,6 +23,10 @@ const ev=await page.evaluate(()=>{ const c=APP.cusAdd(APP.cusMake('circle', [[45
 if(!/WI RADIUS 5NM CENTRED ON/.test(ev.notam)) fail.push('event circle NOTAM '+ev.notam.slice(0,300));
 // the event custom circle is drawn on the map (staff 9 Dec: "il cerchio NON viene disegnato")
 const dr=await page.evaluate(()=>{ const P=[]; const o=L.polygon; L.polygon=(a,op)=>{ P.push(a); return o(a,op); }; try { APP.renderAll(); } finally { L.polygon=o; } const c=APP.S.custom[APP.S.custom.length-1]; return P.some(a=>a.length===c.poly.length&&a[0][0]===c.poly[0][0]); });
+const mv=await page.evaluate(()=>{ const c=APP.S.custom[APP.S.custom.length-1], p0=c.poly.map(x=>x.slice()), c0=c.ctr.slice(); const M=[]; const o=L.marker; L.marker=(p,op)=>{ const m=o(p,op); if(op&&op.draggable) M.push(p); return m; }; try { APP.renderAll(); } finally { L.marker=o; }
+  APP.cusMove(c,[0.1,-0.2]); const ok=c.poly.every((x,i)=>Math.abs(x[0]-p0[i][0]-0.1)<1e-6&&Math.abs(x[1]-p0[i][1]+0.2)<1e-6)&&Math.abs(c.ctr[0]-c0[0]-0.1)<1e-6&&c.r===5;
+  const n=APP.notamList().map(x=>x.text).join('\n'); return { handle:M.some(p=>p[0]===c0[0]&&p[1]===c0[1]), ok, notam:n.includes(APP.nLL(c.ctr)) }; });
+if(!mv.handle||!mv.ok||!mv.notam) fail.push('move event custom area '+JSON.stringify(mv));
 if(!dr) fail.push('event custom circle not drawn '+JSON.stringify(await page.evaluate(()=>({kind:APP.S.kind, n:APP.S.custom.length, res:APP.S.reserved}))));
 
 if(errs.length) fail.push(...errs);
