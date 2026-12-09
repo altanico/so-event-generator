@@ -5695,6 +5695,11 @@ function loadImg(src, ms = 5000) {
   return new Promise(res => { const im = new Image(); im.crossOrigin = 'anonymous'; const to = setTimeout(() => res(null), ms);
     im.onload = () => { clearTimeout(to); res(im); }; im.onerror = () => { clearTimeout(to); res(null); }; im.src = src; });
 }
+// routes of the flights for the image maps: departure → points → arrival (also with the ICAO plan switched off)
+function mapRoutes() { const T = S && S.t; if (!T || !T.flights) return []; const out = [];
+  T.flights.forEach(f => { let R; try { const M = fplMan(f); R = M && M.route; } catch (e) { return; } if (!R || !R.pts || !R.pts.length) return; let ends; try { ends = routeEnds(f); } catch (e) { ends = []; }
+    const pts = R.pts.filter(p => p && p.pos); if (!pts.length) return; out.push({ cs: f.cs, pts, line: [ends[0], ...pts.map(p => p.pos), ends[1]].filter(Boolean) }); });
+  return out; }
 async function renderMap(mode, opt = {}) {
   const LT = !!opt.light, LM = {"#0d1626": "#D9E4F5", "#1c2a40": "#FBFCFE", "#33476a": "#9DB0D0", "#1f2d47": "rgba(13,44,153,.10)", "#4b5d7a": "#7A88A6", "#bfdbfe": "#1D4ED8", "#fecaca": "#B91C1C", "#e5e7eb": "#334155", "#bae6fd": "#0369A1", "#fde68a": "#92400E", "#facc15": "#CA8A04", "#38bdf8": "#0284C7", "#fbbf24": "#D97706", "rgba(255,255,255,.6)": "rgba(0,0,0,.55)", "#60a5fa": "#2563EB", "#f87171": "#DC2626", "rgba(251,191,36,.5)": "rgba(217,119,6,.5)"}, K2 = x => (LT && LM[x]) || x;
   const W = opt.w || 1280, H = opt.h || 800, g = geom();
@@ -5705,6 +5710,7 @@ async function renderMap(mode, opt = {}) {
     S.blueBases.forEach(i => ap(i) && pts.push(ap(i))); RB().forEach(i => ap(i) && pts.push(ap(i))); RES().forEach(z => pts.push(...z.poly));
     if (mode === 'generic') S.zones.forEach(z => { pts.push(dest(z.center, 0, z.r), dest(z.center, 180, z.r), dest(z.center, 90, z.r), dest(z.center, 270, z.r)); });
     else if (S.t) { S.t.threats.forEach(t => pts.push(t.pos)); S.t.objectives.forEach(o => pts.push(o.pos)); S.t.airspace.forEach(a => pts.push(...a.pts)); }
+    if (mode !== 'generic') mapRoutes().forEach(r => pts.push(...r.line)); // the flight-plan routes are framed too (staff 9 Dec)
   }
   if (!pts.length) pts = [g.redC];
   let la = pts.map(p => p[0]), lo = pts.map(p => p[1]);
@@ -5717,13 +5723,16 @@ async function renderMap(mode, opt = {}) {
   const zt = Math.floor(z), ts = 256 * 2 ** (z - zt);
   const [cx, cy] = mercator((minLa + maxLa) / 2, (minLo + maxLo) / 2, z); const ox = cx - W / 2, oy = cy - H / 2;
   const P = p => { const [x, y] = mercator(p[0], p[1], z); return [x - ox, y - oy]; };
+  const unP = (x, y) => { const sc = 256 * 2 ** z, X = (x + ox) / sc, Y = (y + oy) / sc; return [Math.atan(Math.sinh(Math.PI * (1 - 2 * Y))) * 180 / Math.PI, X * 360 - 180]; };
+  const [vLa1, vLo0] = unP(0, 0), [vLa0, vLo1] = unP(W, H); // what the canvas shows: relief and graticule over the whole image (staff 9 Dec)
   const kmPx = lat => 1000 / (156543.03392 * Math.cos(rad(lat)) / 2 ** z);
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
   const MS = mapStyle(), dark = MS === 'dark' && LT, LS = LAND_ST[MS] || LAND_ST.clean;
   c.fillStyle = dark ? LS.sea : K2('#0d1626'); c.fillRect(0, 0, W, H);
   const tiles = !!(LAND && LAND.length);
   if (tiles) { // vector coastlines / borders
-    c.fillStyle = dark ? LS.fill : K2('#1c2a40'); c.strokeStyle = dark ? LS.color : K2('#33476a'); c.lineWidth = 1;
+    const lowTint = LT && MS === 'tint' && DEM.on ? `rgb(${tintAt(1).map(x => Math.round(x * 0.82)).join(',')})` : null; // tint: land at sea level (lagoon, coast flats with height 0) in the lowest tint, not white (staff 9 Dec)
+    c.fillStyle = dark ? LS.fill : lowTint || K2('#1c2a40'); c.strokeStyle = dark ? LS.color : K2('#33476a'); c.lineWidth = 1;
     for (const ring of LAND) {
       c.beginPath(); let inView = false;
       ring.pts.forEach((p, i) => { const [x, y] = P(p); if (x > -W && x < 2 * W && y > -H && y < 2 * H) inView = true; i ? c.lineTo(x, y) : c.moveTo(x, y); });
@@ -5731,14 +5740,14 @@ async function renderMap(mode, opt = {}) {
     }
   }
   if (LT && ['relief', 'tint'].includes(MS) && DEM.on) { // relief of the selected style (light maps only)
-    const names = []; for (let a = Math.floor(minLa); a <= Math.floor(maxLa); a++) for (let b = Math.floor(minLo); b <= Math.floor(maxLo); b++) { const n = demName(a, b); if (DEM.has.has(n)) names.push(n); }
+    const names = []; for (let a = Math.floor(vLa0); a <= Math.floor(vLa1); a++) for (let b = Math.floor(vLo0); b <= Math.floor(vLo1); b++) { const n = demName(a, b); if (DEM.has.has(n)) names.push(n); }
     await Promise.all(names.slice(0, 60).map(demTile)); c.save(); if (MS === 'relief') c.globalCompositeOperation = 'multiply';
     names.slice(0, 60).forEach(n => { const rc = reliefCanvas(n, MS); if (!rc) return; const a = +n.slice(1, 3), b = +n.slice(4, 7), [x0, y0] = P([a + 1, b]), [x1, y1] = P([a, b + 1]); c.drawImage(rc, x0, y0, x1 - x0, y1 - y0); });
     c.restore(); }
   if (true) { // graticule
     c.strokeStyle = K2('#1f2d47'); c.lineWidth = 1; c.fillStyle = K2('#4b5d7a'); c.font = '12px Arial';
-    for (let a = Math.floor(minLa * 2) / 2; a <= maxLa; a += 0.5) { const [, y] = P([a, minLo]); c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); c.fillText(a.toFixed(1) + '°N', 6, y - 3); }
-    for (let o = Math.floor(minLo * 2) / 2; o <= maxLo; o += 0.5) { const [x] = P([minLa, o]); c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); c.fillText(o.toFixed(1) + '°E', x + 3, H - 6); }
+    for (let a = Math.ceil(vLa0 * 2) / 2; a <= vLa1; a += 0.5) { const [, y] = P([a, vLo0]); c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); c.fillText(a.toFixed(1) + '°N', 6, y - 3); }
+    for (let o = Math.ceil(vLo0 * 2) / 2; o <= vLo1; o += 0.5) { const [x] = P([vLa0, o]); c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); c.fillText(o.toFixed(1) + '°E', x + 3, H - 6); }
   }
   const label = (txt, x, y, col = '#fff', size = 17, bold = true) => { c.font = `${bold ? 'bold ' : ''}${size}px ${LT ? 'Poppins, Arial' : 'Arial'}`; c.lineWidth = 4; c.strokeStyle = LT ? 'rgba(255,255,255,.95)' : 'rgba(0,0,0,.85)'; c.strokeText(txt, x, y); c.fillStyle = (LT && col === '#fff') ? '#0B1530' : col; c.fillText(txt, x, y); };
   const circle = (p, km, stroke, fill, dash) => { const [x, y] = P(p); c.beginPath(); c.arc(x, y, km * kmPx(p[0]), 0, 7); c.setLineDash(dash || []); if (fill) { c.fillStyle = fill; c.fill(); } c.strokeStyle = stroke; c.lineWidth = 2; c.stroke(); c.setLineDash([]); };
@@ -5747,12 +5756,15 @@ async function renderMap(mode, opt = {}) {
   const dot = (p, col, s = 7) => { const [x, y] = P(p); c.beginPath(); c.arc(x, y, s, 0, 7); c.fillStyle = col; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.stroke(); };
   const line = (pts2, col, w, dash) => { c.beginPath(); pts2.forEach((p, i) => { const [x, y] = P(p); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.setLineDash(dash || []); c.strokeStyle = col; c.lineWidth = w; c.stroke(); c.setLineDash([]); };
 
-  if (S.placesOn) { await placesInit(); const mp = plMinPop(z), boxes = []; let n = 0; // place names (GeoNames) under the mission symbols
+  if (S.placesOn) { await placesInit(); const mp = plMinPop(Math.floor(z) - 1), boxes = []; let n = 0; // place names (GeoNames) under the mission symbols; fewer than on screen, none over the mission (staff 9 Dec)
+    const occ = q => { const [x, y] = P(q); boxes.push([x - 14, y - 20, x + 170, y + 14]); };
+    S.blueBases.concat(RB()).forEach(i => ap(i) && occ(ap(i))); if (S.t && mode !== 'generic') { S.t.objectives.forEach(o => occ(o.pos)); S.t.threats.forEach(t => occ(t.pos)); }
+    if (mode !== 'generic') mapRoutes().forEach(r => r.pts.forEach(q => occ(q.pos))); CUS().filter(z => z.free && z.poly).forEach(z => occ(z.ctr || centroid(z.poly)));
     for (const p of PLACES || []) { if (p.pop < mp) break; const [x, y] = P(p.pos); if (x < 0 || y < 0 || x > W || y > H) continue; const big = p.pop >= 100000, fs = big ? 15 : 12;
       c.font = `${big ? 'bold ' : ''}${fs}px ${LT ? 'Poppins, Arial' : 'Arial'}`; const w = c.measureText(p.n).width + 10, b = [x - 4, y - fs, x + w, y + 5];
       if (boxes.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) continue; boxes.push(b);
       c.beginPath(); c.arc(x, y, 2.6, 0, 7); c.fillStyle = LT ? '#475569' : '#cbd5e1'; c.fill(); c.lineWidth = 3; c.strokeStyle = LT ? 'rgba(255,255,255,.9)' : 'rgba(0,0,0,.7)'; c.strokeText(p.n, x + 5, y + 4); c.fillText(p.n, x + 5, y + 4);
-      if (++n >= 220) break; }
+      if (++n >= 120) break; }
     c.font = `11px Arial`; c.fillStyle = LT ? '#64748b' : '#94a3b8'; c.fillText('Places: GeoNames (CC BY 4.0)', W - 180, H - 22); }
   { const bd = borderGeom(); if (bd) { const fp = (pts2, col) => { c.beginPath(); pts2.forEach((p, k) => { const [x, y] = P(p); k ? c.lineTo(x, y) : c.moveTo(x, y); }); c.closePath(); c.fillStyle = col; c.fill(); };
     fp(bd.red, LT ? 'rgba(220,38,38,.07)' : 'rgba(239,68,68,.10)'); fp(bd.blue, LT ? 'rgba(37,99,235,.05)' : 'rgba(59,130,246,.07)'); line(bd.line, LT ? '#7f1d1d' : '#fca5a5', 3.5, [16, 8]);
@@ -5822,6 +5834,10 @@ async function renderMap(mode, opt = {}) {
     if (!S.t) [...J.cps, ...J.ips].forEach(q => { dot(q.pos, '#0ea5e9', 6); const [a, b] = P(q.pos); label((J.cps.includes(q) ? 'CP ' : q.heli ? '' : 'IP ') + q.name, a + 9, b + 4, K2('#bae6fd'), 15); }); }
   else if (!S.t && S.cas && REL().cas && mode === 'generic') S.cas.jtacs.forEach(J => [...J.cps, ...J.ips].forEach(q => { dot(q.pos, '#0ea5e9', 6); const [a, b] = P(q.pos); label((J.cps.includes(q) ? 'CP ' : q.heli ? '' : 'IP ') + q.name, a + 9, b + 4, K2('#bae6fd'), 15); }));
   if (bullShown() && !opt.jtac && !opt.aib && !opt.sar && !opt.pr && !(S.t && mode !== 'generic' && S.t.airspace.some(a => a.type === 'BULLSEYE'))) { const bp = bullPos(); circle(bp, 18.52, K2('#fbbf24'), null); circle(bp, 37.04, K2('rgba(251,191,36,.5)'), null); const [x, y] = P(bp); label('◎ ' + S.meta.bullseye, x + 6, y + 16, K2('#fde68a'), 16); }
+  if (mode !== 'generic' && !opt.focus) mapRoutes().forEach((r, k, A) => { // the flight-plan route of each flight (staff 9 Dec)
+    line(r.line, '#ffffff', 6); line(r.line, '#1d4ed8', 3, r.areaOnly ? [10, 6] : null);
+    r.pts.forEach((q, i) => { const [x, y] = P(q.pos); c.beginPath(); c.arc(x, y, 9, 0, 7); c.fillStyle = q.area ? '#7c3aed' : '#0f172a'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke();
+      c.font = 'bold 10px Arial'; c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText(String(i + 1), x, y + 3.5); c.textAlign = 'left'; if (!q.area || (A.length > 1 && i === 0)) label((A.length > 1 && i === 0 ? r.cs + ' · ' : '') + (q.area ? '' : q.name), x + 12, y + 5, LT ? '#0f172a' : '#e2e8f0', 13); }); }); /* the area has its own label */
   S.blueBases.forEach(i => { const p = ap(i); if (!p) return; if (AIRPORTS[i][3] === 'EXT') { dot(p, '#0f172a', 7); const [x0, y0] = P(p); label(freeCode(i) + ' ' + AIRPORTS[i][0], x0 + 12, y0 - 6, LT ? '#0f172a' : '#e2e8f0', 15); return; } const [x, y] = P(p); apCanvas(c, x, y, i, { big: isFree() }); label(i, x + 14, y - 6, LT ? '#0f172a' : '#e2e8f0', 16); });
   RB().forEach(i => { const p = ap(i); if (!p) return; const [x, y] = P(p); apCanvas(c, x, y, i, { red: true }); label(i + ' · RED', x + 14, y - 6, LT ? '#b91c1c' : '#fecaca', 16); });
   c.font = '11px Arial'; c.fillStyle = K2('rgba(255,255,255,.6)');
@@ -6923,7 +6939,7 @@ async function reliefImg(name, style) { const key = style + ':' + name; if (RELI
 function reliefCanvas(name, style) { const key = style + ':' + name; if (RELIEF_CV.has(key)) return RELIEF_CV.get(key); const t = DEM.tiles.get(name); if (!t) return null;
   const la = +name.slice(1, 3), cv = document.createElement('canvas'); cv.width = cv.height = DEMN; const cx = cv.getContext('2d'), im = cx.createImageData(DEMN, DEMN), z = t.mean;
   const dx = 111320 * Math.cos((la + 0.5) * Math.PI / 180) / DEMN, dy = 110570 / DEMN, az = 315 * Math.PI / 180, alt = 45 * Math.PI / 180, ex = 1.6;
-  for (let r = 0; r < DEMN; r++) for (let c = 0; c < DEMN; c++) { const i = r * DEMN + c, h = z[i], o = i * 4; if (h <= 0) { im.data[o + 3] = 0; continue; }
+  for (let r = 0; r < DEMN; r++) for (let c = 0; c < DEMN; c++) { const i = r * DEMN + c, o = i * 4; let h = z[i]; if (h < 0 && h >= -20 && style === 'tint') h = 1; /* land below sea level (lagoon reclaims): lowest tint, not white (staff 9 Dec) */ if (h <= 0) { im.data[o + 3] = 0; continue; }
     const zl = z[r * DEMN + Math.max(0, c - 1)], zr = z[r * DEMN + Math.min(DEMN - 1, c + 1)], zu = z[Math.max(0, r - 1) * DEMN + c], zd = z[Math.min(DEMN - 1, r + 1) * DEMN + c];
     const gx = (zr - zl) / (2 * dx) * ex, gy = (zd - zu) / (2 * dy) * ex, slope = Math.atan(Math.hypot(gx, gy)), aspect = Math.atan2(gy, -gx);
     const sh = Math.max(0, Math.cos(alt) * Math.cos(slope) + Math.sin(alt) * Math.sin(slope) * Math.cos(az - Math.PI / 2 - aspect)), v = 0.38 + 0.62 * sh;
