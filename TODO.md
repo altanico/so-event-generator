@@ -2,7 +2,7 @@
 
 ## Next build
 
-(empty)
+- [ ] **Area point of the route deletable (staff 9 Dec).** The point that the route adds by itself for a DZ / custom / work area (centre of the area) stays added by default, but the ✕ is shown on its row too and it can be removed (also double click on the map); once removed, `routeAreaSync()` does not add it again for that area (`M.noArea[]` per flight, saved in the event; cleared when the area is removed from the mission or added back by hand from the point search / "+ Punti dalla mappa"). The area stays in the mission and in field 18 (OPAREA / STS); the route may pass anywhere. Test: delete the DZ point → gone after a rebuild, plan without the centre coordinates, OPAREA kept; add the area back from the search → point back.
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
