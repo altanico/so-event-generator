@@ -2,7 +2,7 @@
 
 ## Next build
 
-(empty)
+- [ ] **Move the event custom areas on the map (staff 9 Dec).** Event custom circle (and drawn polygon): a drag handle at the centre (as in the simple missions) moves the whole area; the circle keeps its radius, the polygon its shape; NOTAM, reserved areas, coordinates and the scenario follow. Shown when the event custom areas card is open (scenario tab), not in the export overview. Test: drag the centre → `ctr` and every vertex moved by the same offset, NOTAM centre updated.
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
