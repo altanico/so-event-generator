@@ -53,7 +53,7 @@ await page.evaluate(()=>{ const F=APP.FREE(); F.mis='CAS'; F.flights=[]; F.areas
 await page.click('.b.primary[data-fstep="3"]'); await page.waitForTimeout(1200);
 const kb=await page.evaluate(async()=>{ const P=PDFLib.PDFPage.prototype, o=P.drawText; let min=99, over=[], n=0; P.drawText=function(t,op){ n++; const s=op.size||24; if(s<min) min=s; const w=op.font?op.font.widthOfTextAtSize(t,s):0; if(op.x<0||op.x+w>this.getWidth()-10) over.push(t.slice(0,30)); return o.call(this,t,op); };
   try { const pdf=await APP.kneeboardPdf(); const pg=pdf.getPages(); return { min, over, n, pages:pg.length, w:Math.round(pg[0].getWidth()), h:Math.round(pg[0].getHeight()) }; } finally { P.drawText=o; } });
-if(kb.min<9||kb.over.length||kb.w!==420||kb.h!==595||kb.pages<4) fail.push('kneeboard '+JSON.stringify(kb));
+if(kb.min<9||kb.over.length||kb.w!==420||kb.h!==595||kb.pages<3 /* v1.58: empty loadout, one page less */) fail.push('kneeboard '+JSON.stringify(kb));
 // events: flight plan tab, one flight at a time, tabs by callsign, call to action, Export warning
 await page.evaluate(()=>{ APP.S=APP.newScenario(); APP.S.kind='internal'; APP.S.custom=[]; APP.setTheatre('NE'); APP.S.resMode='auto'; APP.setEvents(['CAS']); APP.generateGeneric(); APP.S.meta.hHour='19:00Z'; APP.S.meta.date='12 DEC 2026';
   APP.S.roster={pilots:[],controllers:[]}; APP.parseLines('2x EF-2000\n2x AMX'); APP.tailor(); APP.TAB='fpl'; APP.renderAll(); });

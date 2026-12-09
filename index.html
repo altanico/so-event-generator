@@ -848,7 +848,7 @@ function parseAirspace(json) { // {zones|areas, frequencies|freqs} or a GeoJSON 
       lower: String(p.lower ?? p.lower_limit ?? p.floor ?? 'GND'), upper: String(p.upper ?? p.upper_limit ?? p.ceiling ?? 'UNL'), notes: String(p.notes ?? p.remarks ?? p.activation ?? ''), activity: String(p.activity ?? ''), use: Array.isArray(p.use) ? p.use : [], hours: String(p.hours ?? ''), ...(p.unit ? { unit: String(p.unit) } : {}), ...(p.section ? { section: String(p.section) } : {}), ...(Array.isArray(p.blocks) ? { blocks: p.blocks } : {}), ...(Array.isArray(p.axis) ? { axis: p.axis } : {}), ...(Array.isArray(p.wpt) ? { wpt: p.wpt, half: +p.half || 0, radio: String(p.radio ?? ''), pref: p.pref || [], excl: String(p.excl ?? '') } : {}), poly }); };
   if (json && json.type === 'FeatureCollection') (json.features || []).forEach(f => addZ({ ...(f.properties || {}), id: f.id ?? (f.properties || {}).id }, f.geometry));
   ((json && (json.zones || json.areas)) || []).forEach(z => addZ(z, z.geometry || z.poly || z.coords || z.polygon));
-  ((json && (json.frequencies || json.freqs)) || []).forEach(f => { const v = String(f.freq ?? f.frequency ?? f.mhz ?? ''); if (!v) return;
+  ((json && (json.frequencies || json.freqs)) || []).forEach(f => { const v = String(f.freq ?? f.frequency ?? f.mhz ?? ''); if (!v || isUhf(v)) return; /* UHF: not on the IVAO network (staff 9 Dec) */
     freqs.push({ freq: v, unit: String(f.unit ?? (parseFloat(v) >= 225 ? 'UHF' : 'VHF')), use: String(f.use ?? f.usage ?? f.type ?? 'TAC').toUpperCase(), station: String(f.station ?? f.position ?? ''), name: String(f.name ?? f.label ?? '') }); });
   const bullseyes = ((json && json.bullseyes) || []).map(b => { const pos = b.pos || (b.lat != null ? [+b.lat, +b.lon] : (b.coords ? LL(String(b.coords).split(/\s+/)[0], String(b.coords).split(/\s+/)[1], 3) : null));
     return pos ? { name: String(b.name).toUpperCase(), pos, ref: String(b.ref ?? b.navaid ?? ''), raw: b.raw || b.coords || '' } : null; }).filter(Boolean);
@@ -990,7 +990,7 @@ function snapAll() {
 // ---- frequencies ----
 function assignFreqs(silent) {
   if (!S.t) return;
-  const pool = (S.asp && S.asp.freqs) || [];
+  const pool = ((S.asp && S.asp.freqs) || []).filter(x => !isUhf(x.freq)); // UHF not supported by the IVAO network (staff 9 Dec)
   if (!pool.length) { if (!silent) toast('Nessuna frequenza nel database'); return; }
   const used = new Set();
   const byStation = cs => { const f = pool.find(x => x.station && x.station.toUpperCase() === String(cs).toUpperCase()); if (f) { used.add(f.freq); return f.freq; } return null; };
@@ -1422,6 +1422,11 @@ function genAspTxt() { const th = theatre();
   return `The exercise is flown inside the ${th.fir} FIR over ${th.region}. Real airspace and procedures apply to all GAT; exercise traffic operates as OAT inside the reserved areas.${RB().length ? ` Airfields held by RED (${RB().join(', ')}) are closed to BLUE traffic for the duration of the exercise.` : ''}`; }
 
 // real ATC positions: only from the division database or an imported file, never invented
+// UHF (225 MHz and up) is not supported by the IVAO network yet (staff 9 Dec): never proposed, never in the outputs
+const isUhf = v => { const n = parseFloat(String(v || '').replace(',', '.')); return n >= 225 && n < 400; };
+const vhfOnly = v => String(v ?? '').split('/').map(x => x.trim()).filter(x => x && !isUhf(x)).join('/');
+document.addEventListener('change', e => { const t = e.target; if (!t || t.tagName !== 'INPUT' || !t.dataset || !(t.dataset.f === 'freq' || t.dataset.cf === 'freq' || t.dataset.k === 'freq')) return;
+  if (String(t.value).split('/').some(isUhf)) { const v = vhfOnly(t.value); t.value = v; toast('Frequenze UHF non supportate dal network IVAO: usa una frequenza VHF'); } }, true);
 function parsePositions(src) {
   let arr = [];
   if (typeof src === 'string') { const rows = parseCSV(src); if (rows.length < 2) return []; const h = rows[0].map(x => String(x || '').trim().toLowerCase());
@@ -1430,7 +1435,7 @@ function parsePositions(src) {
   else arr = Array.isArray(src) ? src : (src && (src.positions || src.atc || src.stations)) || [];
   return arr.map(p => { const cs = String(p.callsign ?? p.cs ?? p.composePosition ?? p.station ?? '').trim().toUpperCase(); if (!cs) return null;
     const m = cs.match(/^([A-Z]{4})(?:_[A-Z0-9]+)?_([A-Z]+)$/); const type = String(p.type ?? p.position ?? (m ? m[2] : '')).toUpperCase();
-    return { cs, name: String(p.name ?? p.label ?? ''), freq: String(p.freq ?? p.frequency ?? ''), type, icao: String(p.icao ?? p.airport ?? (m ? m[1] : '')).toUpperCase(), fir: String(p.fir ?? '').toUpperCase() }; }).filter(Boolean);
+    return { cs, name: String(p.name ?? p.label ?? ''), freq: vhfOnly(p.freq ?? p.frequency ?? ''), type, icao: String(p.icao ?? p.airport ?? (m ? m[1] : '')).toUpperCase(), fir: String(p.fir ?? '').toUpperCase() }; }).filter(Boolean);
 }
 // real positions: the IVAO Italy sector file (data/navdb.json "atc", staff 21 Nov) plus a file imported by the staff (the imported one wins)
 const ATCDB = () => (NAV && NAV.atc) || [];
@@ -1488,12 +1493,16 @@ function proposeC2() {
   const P = PROF(), main = S.blueBases[0], sec = S.blueBases[1];
   let keys = [];
   if (P.all) keys = ['GCI', 'AEW', 'APP', 'CTR', 'GCI2', 'TWR2']; else P.list.forEach(e => (e.c2 || []).forEach(k => { if (!keys.includes(k)) keys.push(k); }));
-  if (reqTasks().includes('CAS') && !offT('CAS') && !keys.includes('JTAC')) keys.splice(1, 0, 'JTAC');
-  if (reqTasks().includes('CSAR') && !offT('CSAR') && !keys.includes('RCC')) keys.push('RCC');
-  if (reqTasks().some(t => ['AAR', 'HAAR'].includes(t) && !offT(t)) && !keys.includes('AAR')) keys.push('AAR');
-  if (reqTasks().some(t => ['ANTISHIP', 'MPA'].includes(t) && !offT(t)) && !keys.includes('NVY')) keys.push('NVY');
+  // simple mission: the roles of its flights only (staff 9 Dec: no AAR position in an airdrop), events: the roles proposed
+  const fr = isFree() ? new Set(FREE().flights.flatMap(x => { try { return [x.task, freeTaskFor(freeKey(), x.type, x)]; } catch (e) { return [x.task]; } }).filter(Boolean)) : null,
+    rq = fr ? [...fr].concat([...fr].some(t => ['RECEIVER', 'HAARRCV'].includes(t)) ? ['AAR'] : []) : reqTasks();
+  if (rq.includes('CAS') && !offT('CAS') && !keys.includes('JTAC')) keys.splice(1, 0, 'JTAC');
+  if (rq.includes('CSAR') && !offT('CSAR') && !keys.includes('RCC')) keys.push('RCC');
+  if (rq.some(t => ['AAR', 'HAAR'].includes(t) && !offT(t)) && !keys.includes('AAR')) keys.push('AAR');
+  if (rq.some(t => ['ANTISHIP', 'MPA'].includes(t) && !offT(t)) && !keys.includes('NVY')) keys.push('NVY');
+  if (fr) { const need = { JTAC: ['CAS'], RCC: ['CSAR'], AAR: ['AAR', 'HAAR', 'RECEIVER', 'HAARRCV'], NVY: ['ANTISHIP', 'MPA'], AEW: ['AEW'] }; keys = keys.filter(k => !need[k] || need[k].some(t => rq.includes(t))); }
   if (!REL().bull) keys = keys.filter(k => k !== 'GCI2');
-  if (keys.includes('AEW') && (!reqTasks().includes('AEW') || offT('AEW'))) keys = keys.filter(k => k !== 'AEW'); // the AEW position goes with an AEW asset
+  if (keys.includes('AEW') && (!rq.includes('AEW') || offT('AEW'))) keys = keys.filter(k => k !== 'AEW'); // the AEW position goes with an AEW asset
   if (keys.includes('APP') && !keys.includes('TWR')) keys.splice(keys.indexOf('APP') + 1, 0, 'TWR');
   const rows = [], have = new Set();
   const push = r => { if (r.cs && have.has(r.cs)) return; if (r.cs) have.add(r.cs); rows.push({ id: uid(), on: true, freq: '', ...r }); };
@@ -1924,7 +1933,8 @@ const loStores = type => { const c = STORES[type]; if (!c) return []; return [..
 const loMil = f => { const a = AC.find(x => x.type === f.type) || (f.acx ? { cat: f.acx.cat } : null); return !!STORES[f.type] || (!!a && ['FIGHTER', 'ATTACK', 'HELO', 'TRANSPORT', 'TANKER', 'AEW', 'MPA', 'ISR'].includes(a.cat) && !FPL_CIV_TYPE(f)); };
 const FPL_CIV_TYPE = f => /light|helo\)|jet \(|regional|Canadair|Fire Boss|Skycrane|PC-12|AW109|AS350|AW189|Bell 412/i.test(f.type || '');
 function loDefault(f) { const c = STORES[f.type], it = [], add = (q, w) => w && it.push([q, w]), first = (l, re) => (l || []).find(x => re.test(x));
-  const lo = { items: it, cf: loMil(f) && !(c && c.nocf) ? 'standard' : 'none', ecm: c ? (c.ecm ? 'internal' : c.pod.some(x => /ECM|ALQ/.test(x)) ? 'pod' : 'none') : 'none' };
+  const lo = { items: it, cf: 'none', ecm: c && c.ecm ? 'internal' : 'none' };
+  return lo; /* loadout empty by default, always (staff 9 Dec): stores, chaff / flare and ECM pods only added by hand; internal ECM is aircraft equipment */
   if (!c) return lo;
   const aa2 = () => { const m = first(c.aa, /AIM-120|Meteor|MICA/), sh = first(c.aa, /AIM-9|IRIS|MICA|Stinger/); if (m) add(2, m); if (sh && sh !== m) add(2, sh); };
   const tgp = () => add(1, first(c.pod, /targeting/)), tank = n => add(n, c.tank[0]);
@@ -1944,7 +1954,7 @@ function loDefault(f) { const c = STORES[f.type], it = [], add = (q, w) => w && 
 const loCfTxt = v => v === 'none' ? '' : v === 'standard' ? 'chaff / flare standard' : `chaff / flare ${v}`;
 function loTxt(lo, en = true) { if (!lo) return ''; const it = lo.items.map(([q, w]) => LO_KIND(w) === 'g' || q === 1 ? w : `${q} × ${w}`);
   const sp = [loCfTxt(lo.cf), lo.ecm === 'internal' ? 'ECM internal' : lo.ecm === 'pod' ? 'ECM pod' : ''].filter(Boolean);
-  return [it.join(', ') || (en ? 'no external stores' : 'nessun carico esterno'), ...sp].join(' · '); }
+  return [it.join(', ') || (en ? 'as briefed by the flight' : 'vuoto (lo decide il volo)'), ...sp].join(' · '); }
 // air-to-ground weapons a flight carries (CAS 9-line reads them)
 const loAG = f => f && f.lo ? f.lo.items.filter(([, w]) => ['ag', 'g'].includes(LO_KIND(w)) || /gun pod/.test(w)).map(([, w]) => w) : [];
 function loApply(t) { if (!t || !t.flights) return; const man = S.loMan || {};
@@ -2435,7 +2445,7 @@ function prElevenLine(c) {
   return [['1', 'Callsign / type / mission', `${c.cs} / ${c.type} / ${c.pob} POB`], ['2', 'Location / source / time', `${c.sardot.name} ${magHdg(bearing(c.sardot.pos, c.surv))}/${(dist(c.sardot.pos, c.surv) / 1.852).toFixed(1)} NM · reported by ${c.wing} · ${totClock(c.time)}`],
     ['3', 'Comms with survivor', c.located ? 'YES, voice on CSAR A' : 'NO, beacon only'], ['4', 'Authentication', c.located ? 'YES, word of the day' : 'NO'], ['5', 'Injuries / conditions', c.inj.toUpperCase()],
     ['6', 'OSC / bingo / loadout / POC', `${c.osc || c.wing}, playtime 40 minutes`], ['7', 'Chutes seen', String(c.chutes)], ['8', 'Cause of incident', c.cause.toUpperCase()],
-    ['9', 'Hazards / threats / access', `${c.enemy}; threat ${c.threat}; ${c.terrain}`.toUpperCase()], ['10', 'Weather in survivor area', c.wx.toUpperCase()], ['11', 'Survivor radio frequency', 'a) CSAR A  b) GUARD 243.000']];
+    ['9', 'Hazards / threats / access', `${c.enemy}; threat ${c.threat}; ${c.terrain}`.toUpperCase()], ['10', 'Weather in survivor area', c.wx.toUpperCase()], ['11', 'Survivor radio frequency', 'a) CSAR A  b) GUARD 121.500']];
 }
 function prBrief(c) {
   const cs = id => (prFlight(id) || {}).cs, res = c.rescue.map(cs).filter(Boolean), esc2 = c.rescort.map(cs).filter(Boolean);
@@ -4379,7 +4389,7 @@ const fplOn = () => fplAll().filter(x => !fplOff(x.f));
 const fplDocs = () => MODE !== 'staff' ? (S.fplTxt || []).map(x => ({ cs: x.cs, size: x.size || '', type: x.type || '', txt: x.txt })) : fplOn().map(({ f, p }) => ({ cs: f.generic ? `${f.cs} (callsign TBD)` : f.cs, size: f.size, type: f.type, txt: fplDocTxt(p) }));
 const fplIcao = () => MODE !== 'staff' && S.fplTxt ? S.fplFmt === 'ICAO' : !!fplStore().icao;
 function fplTextFile() { const L = [`${opTitle()} – flight plans`, `${S.meta.date || 'Date TBD'} · H-hour ${S.meta.hHour || 'TBD'} · ${fplStore().icao ? 'OAT in ICAO format (field 15)' : 'Italian OAT format (field 18 RMK/OAT)'}`, `Navigation data: ${NAV ? NAV.src : 'not loaded'}. Routes are built by each flight; the other fields are suggestions: check and adapt before filing.`, FPL_AID, ''];
-  fplOn().forEach(({ f, p }) => { L.push(`${f.cs} – ${f.size} × ${f.type} – ${ROLES[f.task] || f.task}`, p.icaoTxt, 'Route: ' + (p.noRoute ? 'to be filed by the flight' : [p.s.dep, ...p.pts.map(x => x.name + (x.k && !navPub(x) ? ' (unpublished)' : '')), p.s.dest].join(' – ')), ''); });
+  fplOn().forEach(({ f, p }) => { L.push(`${f.cs} – ${f.size} × ${f.type} – ${ROLES[f.task] || f.task}`, fplDocTxt(p), 'Route: ' + (p.noRoute ? 'to be filed by the flight' : [p.s.dep, ...p.pts.map(x => x.name + (x.k && !navPub(x) ? ' (unpublished)' : '')), p.s.dest].join(' – ')), ''); });
   return L.join('\n'); }
 // ---------- UI: flight plan of one flight at a time (tab "4 · Piani di volo" of events, step 4 of the simple mission) – v1.31 clean layout ----------
 const FPLSHOW = [['f7', '7 · Nominativo'], ['f13', '13 · Partenza, EOBT'], ['f16', '16 · Dest., EET, altn']];
@@ -4418,10 +4428,12 @@ function fplPanelHtml() { const all = fplAll(), f = fplSelF(); if (!f) return ''
       <label style="display:flex;gap:6px;align-items:center;margin:4px 0 0;font-weight:400"><input type="checkbox" id="fploat" style="width:auto" ${fplStore().icao ? 'checked' : ''}> OAT ICAO Format (OAT / GAT nel campo 15 invece di RMK/OAT nel 18)</label>
       <button class="b sm shrink" data-fplreset="${f.id}" ${p.man ? '' : 'disabled'} style="margin-top:4px">Ripristina i campi proposti</button></details>
     ${`<label class="chip" style="margin-top:6px"><input type="checkbox" data-fplnodct="${f.id}" ${p.noDct ? 'checked' : ''}> Rotta senza DCT</label> <span class="muted" style="font-size:11px">il formato ICAO scrive DCT tra i punti fuori aerovia; alcuni strumenti accettano la rotta senza (piani VFR: senza DCT di default)</span>`}
+    ${p.hasPl ? `<div><label class="chip" style="margin-top:4px"><input type="checkbox" data-fplplc="${f.id}" ${p.plCoord ? 'checked' : ''}> Anche con le coordinate dei paesi</label> <span class="muted" style="font-size:11px">un secondo piano con i paesi delle tratte VFR in coordinate: scegli tu quale inviare</span></div>` : ''}
     ${p.nAreas > 1 && !p.pasted ? `<div style="margin-top:4px;font-size:12px">Aree nel campo 15: <label class="chip"><input type="radio" name="aj-${f.id}" data-fplaj="${f.id}|0" ${p.areaJoin ? '' : 'checked'}> una per una</label> <label class="chip"><input type="radio" name="aj-${f.id}" data-fplaj="${f.id}|1" ${p.areaJoin ? 'checked' : ''}> insieme</label></div>` : ''}
     ${(() => { const M = fplMan(f) || {}, nd = x => String(x || '').split(/\s+/).filter(t => t && t !== 'DCT').join(' '); return M.f15 != null && p.sug && nd(M.f15) !== nd(p.sug.f15) && routeHas(f) ? `<div style="margin-top:6px;padding:6px 8px;border:1px solid #f59e0b;background:#fffbeb;border-radius:6px;font-size:12px">Il campo 15 è quello ${M.pasted ? 'incollato' : 'scritto a mano'} e non coincide con la rotta della mappa. <button class="b sm primary" data-fpl15map="${f.id}" style="margin-left:4px">Usa la rotta della mappa</button></div>` : ''; })()}
     ${warn.length ? `<div style="margin-top:6px">${warn.map(x => `<div style="font-size:11.5px;color:#b45309">⚠ ${esc(x)}</div>`).join('')}</div>` : ''}
-    <pre style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:8px;font-size:12px;white-space:pre-wrap;margin:6px 0" data-fpltxt="${f.id}">${esc(p.icaoTxt)}</pre>
+    ${p.icaoTxtC ? '<div style="font-size:12px;font-weight:700;margin-top:6px">Piano con i nomi</div>' : ''}<pre style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:8px;font-size:12px;white-space:pre-wrap;margin:6px 0" data-fpltxt="${f.id}">${esc(p.icaoTxt)}</pre>
+    ${p.icaoTxtC ? `<button class="b sm shrink" data-fplcopy="${f.id}">Copia il piano con i nomi</button><div style="font-size:12px;font-weight:700;margin-top:8px">Piano con le coordinate <span class="muted" style="font-weight:400">– con questo formato Aurora disegna la traiettoria</span></div><pre style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:8px;font-size:12px;white-space:pre-wrap;margin:6px 0" data-fpltxtc="${f.id}">${esc(p.icaoTxtC)}</pre><button class="b sm shrink" data-fplcopyc="${f.id}">Copia il piano con le coordinate</button><br>` : ''}
     ${p.pasted ? '' : `<p class="muted" style="font-size:11px;margin:0 0 6px">Il piano generato è solo un aiuto di base: non controlla prestazioni dell'aereo, livelli, disponibilità delle aerovie, RAD / CDR, SID / STAR. Verificalo e invialo con il tuo strumento di pianificazione, oppure incolla qui sopra un piano fatto altrove.</p>`}
     <button class="b sm primary shrink" data-fplcopy="${f.id}">Copia il piano</button></div>`}`; }
 function renderFpl() {
@@ -4432,7 +4444,7 @@ function renderFpl() {
   ${fplPanelHtml()}
   <div class="row" style="margin-top:10px"><button class="b sm shrink" id="fpldl">Scarica tutti i piani (testo)</button><button class="b primary shrink" data-tab="export">Avanti: Export →</button></div>`; }
 function fplSet(id, k, v) { const m = fplStore().man, f = FT() && FT().flights.find(x => x.id === id); m[id] = (f && fplMan(f)) || m[id] || {}; m[id][k] = v; if (f) m[id].cs = f.cs; save(); }
-function fplRefresh(id) { const f = FT() && FT().flights.find(x => x.id === id); if (!f) return; const p = fplBuild(f), el = document.querySelector(`[data-fpltxt="${id}"]`); if (el) el.textContent = p.icaoTxt; }
+function fplRefresh(id) { const f = FT() && FT().flights.find(x => x.id === id); if (!f) return; const p = fplBuild(f), el = document.querySelector(`[data-fpltxt="${id}"]`); if (el) el.textContent = p.icaoTxt; const ec = document.querySelector(`[data-fpltxtc="${id}"]`); if (ec) ec.textContent = p.icaoTxtC; }
 // drag a leg of a route: rubber band from the two ends to the cursor; on release a new waypoint between them (published point nearby, otherwise coordinates) – staff 22 Nov
 let LEGDRAG = 0;
 function legDrag(pl, line, onDrop) { if (!pl || !pl.on) return; pl.on('mousedown', e => { if (!MAP || !MAP.dragging || !e || !e.latlng) return; const ll0 = [e.latlng.lat, e.latlng.lng]; let bi = 0, bd = 1e12;
@@ -4666,8 +4678,9 @@ function freeAibBase() { return; /* v1.33: the Canadair stays at its real base, 
 const isLowArea = z => /^AT\s/i.test(z.name || '') || /^LI-AT/.test(z.id || '') || (z.use || []).includes('LOWLEVEL');
 const freeAewAc = () => FREE().flights.some(x => { const a = freeAc(x); return a && a.cat === 'AEW'; });
 const freeHelo = () => FREE().flights.some(x => { const a = freeAc(x); return a && a.cat === 'HELO'; });
+const isParaArea = z => (z.use || []).includes('PARA') || (z.use || []).includes('HELO') || !!(z.custom && z.dz); // a custom DZ / LZ is one (staff 9 Dec)
 function freeAreaOk(z) { const F = FREE(), m = freeKey(), u = z.use || [], helo = freeHelo(), sea = () => !onLand(centroid(z.poly));
-  if (m === 'AIRDROP' || m === 'INSERT') return u.includes('PARA') || u.includes('HELO');
+  if (m === 'AIRDROP' || m === 'INSERT') return isParaArea(z);
   if (m === 'MAR') return F.sub === 'ANTISHIP' ? u.includes('FIRING') && sea() : (u.includes('ASW') || u.includes('AIR') || u.includes('FIRING')) && sea() && zArea(z.poly) > 300;
   if (m === 'CAS' || m === 'STRIKE') return u.includes('FIRING') || u.includes('A2G');
   if (m === 'NAV') return F.prof === 'BOAT' || F.prof === 'MIX' ? isLowArea(z) : false;
@@ -4676,7 +4689,7 @@ function freeAreaOk(z) { const F = FREE(), m = freeKey(), u = z.use || [], helo 
   if (m === 'AEW' || m === 'ID') return (u.includes('A2A') || u.includes('AIR') || u.includes('SUPERSONIC')) && zArea(z.poly) > 300;
   return false; }
 function freeAreaWarn(z) { const F = FREE(), m = freeKey(), x0 = F.flights[0], w = [];
-  if ((m === 'AIRDROP' || m === 'INSERT') && !((z.use || []).includes('PARA') || (z.use || []).includes('HELO'))) w.push('non è un\'area per aviolancio / elicotteri');
+  if ((m === 'AIRDROP' || m === 'INSERT') && !isParaArea(z)) w.push('non è un\'area per aviolancio / elicotteri');
   if (haarArea(z) && !freeHelo()) w.push('area HAAR: solo per elicotteri');
   const band = x0 && TASK_FL[freeTaskFor(m, x0.type, x0)] || (m === 'CAS' ? [100, 200] : null); if (band && !haarArea(z) && !zBandOk(z, band)) w.push('livelli non adatti alla missione');
   if (m === 'NAV' && (F.prof === 'BOAT' || F.prof === 'MIX') && !isLowArea(z)) w.push('non è un\'area di bassa quota (AT): i tratti BOAT stanno solo nelle aree AT');
@@ -5033,9 +5046,14 @@ function fplFromRoute(f, s, M, icao) { const R = routeOf(f, s), legs = routeLegs
   if (fplH() == null) warn.push('H-hour non impostata: EOBT provvisorio 0000');
   if (/STAY\d/.test(out.f15) && (/^[VZ]/.test(out.f8.toUpperCase()) || oat)) warn.push('STAY solo per voli IFR GAT: non serve su piani VFR o OAT');
   if (oat && icao && /RMK\/OAT/.test(out.f18)) warn.push('OAT ICAO Format attivo: RMK/OAT nel campo 18 non serve');
-  const pts = P.map(p => ({ ...p })), nl = legs.map(L => ({ from: L.from, to: L.to, trk: L.trk, nm: L.nm, min: L.min, type: L.type, lvl: L.type === 'BOAT' ? `${L.agl} ft AGL${L.altFt ? ` (A${String(L.altFt / 100).padStart(3, '0')})` : ''}` : legLvlTxt(L) }));
-  return { s, pts, legs: nl, eet, out, sug, noDct: ndc, areaJoin: !!M.areaJoin, nAreas: (W.areas || []).filter(z => z.poly && fplArea(z)).length, warn: [...new Set(warn)], pasted: M.pasted ? M.pasted.kind : '', man: FPLK.some(k => M[k] != null && M[k] !== ''), route: true, noRoute: !P.length, gat, igat, icaoTxt: `(FPL-${out.f7}-${out.f8}\n-${out.f9}-${out.f10}\n-${out.f13}\n-${out.f15}\n-${out.f16}\n-${out.f18})` }; }
-const fplDocTxt = p => p.noRoute ? p.icaoTxt + '\nRoute to be filed by the flight.' : p.icaoTxt;
+  // VFR places also as coordinates (staff 9 Dec: Aurora draws the track of a plan with coordinates): a second field 15, the pilot files the one he wants
+  const plV = P.map((p, i) => p.k === 'P' && !legs[i].ifr ? p : null).filter(Boolean), plOn = !!(M.plCoord && plV.length), plLL = new Map(plV.map(p => [fplTokV(p), icaoLL(p.pos)]));
+  let f15c = ''; if (plOn) { f15c = String(out.f15); [...plLL.keys()].sort((a, b) => b.length - a.length).forEach(k => { f15c = f15c.replace(new RegExp(`(^|\\s)${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=\\s|/|$)`, 'g'), `$1${plLL.get(k)}`); }); }
+  const nmLL = n => plOn && plV.some(p => p.name === n) ? `${n} ${icaoLL(plV.find(p => p.name === n).pos)}` : n;
+  const pts = P.map(p => ({ ...p })), nl = legs.map(L => ({ from: nmLL(L.from), to: nmLL(L.to), trk: L.trk, nm: L.nm, min: L.min, type: L.type, lvl: L.type === 'BOAT' ? `${L.agl} ft AGL${L.altFt ? ` (A${String(L.altFt / 100).padStart(3, '0')})` : ''}` : legLvlTxt(L) }));
+  return { s, pts, legs: nl, eet, out, sug, noDct: ndc, areaJoin: !!M.areaJoin, nAreas: (W.areas || []).filter(z => z.poly && fplArea(z)).length, warn: [...new Set(warn)], pasted: M.pasted ? M.pasted.kind : '', man: FPLK.some(k => M[k] != null && M[k] !== ''), route: true, noRoute: !P.length, gat, igat, icaoTxt: `(FPL-${out.f7}-${out.f8}\n-${out.f9}-${out.f10}\n-${out.f13}\n-${out.f15}\n-${out.f16}\n-${out.f18})`,
+    hasPl: plV.length > 0, plCoord: plOn, icaoTxtC: plOn ? `(FPL-${out.f7}-${out.f8}\n-${out.f9}-${out.f10}\n-${out.f13}\n-${f15c}\n-${out.f16}\n-${out.f18})` : '' }; }
+const fplDocTxt = p => p.noRoute ? p.icaoTxt + '\nRoute to be filed by the flight.' : p.icaoTxtC ? `With the place names:\n${p.icaoTxt}\n\nWith the places as coordinates (Aurora draws the track):\n${p.icaoTxtC}\n\nFile one of the two.` : p.icaoTxt;
 // ---- v1.36: flight plan pasted from another tool (staff 23 Nov: the generated plan is only a basic aid) ----
 // accepted: the whole ICAO FPL message "(FPL-…)", the IVAO .fpl file (Altitude, KEY=VALUE lines), or only the route (field 15, optionally "-" field 16)
 function fplParse(txt) { const T = String(txt || '').replace(/\r/g, '').trim(); if (!T) return null; const out = {};
@@ -5177,13 +5195,17 @@ function freeSummary() { const t = S.t; if (!t) return ''; const F = FREE(), out
     out.push(`<div><b>Livelli:</b> ${T.block ? 'blocco ' + esc(T.block) : 'bassa quota'}</div><div><b>Holding:</b> ${esc(patTxt(J).toLowerCase())} su CP ${esc(J.cps[0].name)}${esc(pubCor(J.cps[0]))}</div><div><b>Bersaglio:</b> ${esc(tg.id)} – ${esc(tg.desc)}</div>`); } }
   if (F.mis !== 'NAV') (t.serials || []).filter(r => r.kind !== 'GCA').slice(0, 3).forEach(r => out.push(`<div class="muted" style="font-size:12px">${esc(r.title)}: ${esc(r.text)}</div>`));
   return out.join(''); }
+let FPROPOPEN = null; document.addEventListener('click', e => { const sm = e.target.closest && e.target.closest('[data-fprop] > summary'); if (sm) FPROPOPEN = !sm.parentElement.open; }, true); // the user's choice, until the step changes
 let FADD = false, FPICK = ''; // add route points by clicking the map; pick a position for an unknown aerodrome
 function freeStep3() { const F = FREE(), c = freeCands(), sel = freeZones(), q = freeSearch(F.aq), selIds = new Set(F.areas || []);
   const row = (z, extra, on) => { const w = freeAreaWarn(z); return `<div class="card" style="display:flex;gap:8px;align-items:flex-start;margin-top:5px;padding:6px 8px;${on ? 'border-color:var(--ivao);background:#eef2ff' : ''}"><input type="checkbox" data-farea="${esc(z.id)}" ${on ? 'checked' : ''} style="width:auto;margin-top:3px"><div style="flex:1;min-width:0"><b>${esc(z.name)}</b>${on && (F.areas || [])[0] === z.id && sel.length > 1 ? ' <span class="chip" style="font-size:10px;padding:0 5px">principale</span>' : ''}<div class="muted" style="font-size:11.5px">${esc(z.lower)} – ${esc(z.upper)}${extra}${z.activity ? ' · ' + esc(z.activity) : ''}</div>${w.map(t => `<div style="font-size:11px;color:#b45309">⚠ ${esc(t)}</div>`).join('')}</div>${on && sel.length > 1 && (F.areas || [])[0] !== z.id ? `<button class="b sm shrink" data-fmain="${esc(z.id)}" title="Area di lavoro principale">★</button>` : ''}</div>`; };
   const f0 = F.flights[0], base = f0 && ap(f0.dep), dd = z => base ? ` · ${Math.round(dist(base, centroid(z.poly)) / NMK)} NM da ${esc(freeCode(f0.dep))}` : '';
   return `<h2>Dove</h2><p class="muted" style="margin-top:0;font-size:12.5px">Scegli una o più aree: quelle proposte sono solo suggerimenti. Puoi cercarne altre o cliccarle sulla mappa. La prima è l'area di lavoro principale. La rotta per arrivarci la crei nel passo "Piano di volo".</p>
   ${sel.length ? `<div class="muted" style="font-size:11px;font-weight:700;letter-spacing:.05em;margin-top:6px">AREE SCELTE</div>${sel.map(z => row(z, dd(z), true)).join('')}` : `<p class="muted" style="font-size:12px">${freeNeedsArea() ? 'Nessuna area scelta.' : 'Nessuna area riservata: la missione si fa sulla rotta / vicino alla base.'}</p>`}
-  ${c.filter(x => !selIds.has(x.z.id)).length ? `<div class="muted" style="font-size:11px;font-weight:700;letter-spacing:.05em;margin-top:8px">PROPOSTE</div>${c.filter(x => !selIds.has(x.z.id)).map(({ z }) => row(z, dd(z), false)).join('')}` : ''}
+  ${(() => { const pc = c.filter(x => !selIds.has(x.z.id)); if (!pc.length) return ''; const hasCus = sel.some(z => z.custom), open = FPROPOPEN != null ? FPROPOPEN : !hasCus, near = Math.min(...c.map(x => x.d)), dz = ['AIRDROP', 'INSERT'].includes(freeKey());
+    /* proposals collapsible, closed when a custom area is chosen; far proposals explained (staff 9 Dec) */
+    const far = dz && near > 60 ? `<div style="font-size:12px;color:#b45309;margin:4px 0">Nessuna area pubblicata per ${freeKey() === 'INSERT' ? 'elicotteri' : 'aviolancio'} entro 60 NM da ${esc(freeCode(f0.dep))}: le più vicine sono a ${Math.round(near)} NM. Puoi creare una ${freeDZ()} custom con NOTAM (qui sotto).</div>` : '';
+    return `<details data-fprop style="margin-top:8px" ${open ? 'open' : ''}><summary style="cursor:pointer;font-size:11px;font-weight:700;letter-spacing:.05em" class="muted">PROPOSTE (${pc.length})</summary>${far}${pc.map(({ z }) => row(z, dd(z), false)).join('')}</details>`; })()}
   <div style="margin-top:8px;position:relative"><label>Cerca un'altra area (nome o codice)</label><input id="faq" value="${esc(F.aq || '')}" placeholder="es. R21, R313, AT Toscana, D115" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="faqdd"><div id="faqdd" role="listbox" hidden></div></div>
   ${facSwitchHtml(true)}
   <div class="card" style="margin-top:10px"><b>Area custom</b> <span class="muted" style="font-size:12px">– non pubblicata, posizionabile ovunque, attivata con NOTAM (il testo del NOTAM è nel pacchetto)</span>
@@ -5275,14 +5297,15 @@ async function kneeboardPdf() { const { PDFDocument, rgb, StandardFonts } = PDFL
     if (f.lo && F.mis !== 'CALIB') { head('Loadout'); txt(loTxt(f.lo)); }
     // part 1 – transit flight: flight plan, nav log, frequencies, emergencies flowing from page 1
     const ser = (S.t.serials || []).filter(r => r.flights.includes(f.id) && r.kind !== 'CAS'), cal = F.mis === 'CALIB' && S.t.cal;
-    if (!fplOff(f)) { head('Flight plan'); fplDocTxt(p).split('\n').forEach(l => txt(l, { f: M, s: 10, after: 0 })); y += 2; txt(p.pasted ? `Flight plan pasted from another tool (${p.pasted}).` : 'Suggested route only: performance, levels, airways, RAD / CDR and SID / STAR not checked.', { s: 9, c: GREY, after: 2 }); }
+    if (!fplOff(f) && p.icaoTxtC) { head('Flight plan - place names'); p.icaoTxt.split('\n').forEach(l => txt(l, { f: M, s: 10, after: 0 })); y += 2; head('Flight plan - coordinates'); txt('Aurora draws the track of this one. File one of the two.', { s: 9, c: GREY, after: 1 }); p.icaoTxtC.split('\n').forEach(l => txt(l, { f: M, s: 10, after: 0 })); y += 2; }
+    else if (!fplOff(f)) { head('Flight plan'); fplDocTxt(p).split('\n').forEach(l => txt(l, { f: M, s: 10, after: 0 })); y += 2; txt(p.pasted ? `Flight plan pasted from another tool (${p.pasted}).` : 'Suggested route only: performance, levels, airways, RAD / CDR and SID / STAR not checked.', { s: 9, c: GREY, after: 2 }); }
     head('Nav log'); table([{ h: 'From', w: .2 }, { h: 'To', w: .2 }, { h: 'Trk M', w: .1 }, { h: 'NM', w: .09 }, { h: 'Min', w: .09 }, { h: 'Type', w: .12 }, { h: 'Level', w: .2 }],
       (p.legs || []).map(l => [l.from, l.to, String(l.trk).padStart(3, '0'), String(l.nm), String(l.min), l.type || '', l.lvl || '']), { s: 9.5 });
     const c2 = (S.t.c2 || []).filter(c => c.freq && c.freq !== 'TBD'), calRows = cal ? c2.filter(c => c.key === 'CAL').sort((a, b) => (/TWR/.test(a.cs) - /TWR/.test(b.cs))) : [], calCs = new Set(calRows.map(c => c.cs));
     const short = r => String(r).replace(/\s*\(.*\)\s*$/, '').replace(/^Military area control – /, 'MIL – ').replace(/^Civil area control – /, 'Civil – ').replace(/^Approach – /, 'APP ').replace(/^Tower – /, 'TWR ').replace(/ ACC$/, '');
     const tr = c2.filter(c => !calCs.has(c.cs)).map(c => [c.cs, c.key === 'RTE' && /_xx_CTR$/.test(c.cs) ? c.freq : c.freq.replace(/ \/ /g, '/'), short(c.role)]);
     if (cal && calRows.length) tr.push([`${cal.ad} APP / TWR / GCA`, '-', 'see part 2']);
-    head(cal ? 'Frequencies - transit' : 'Frequencies'); table([{ h: 'Station', w: .33 }, { h: 'Frequency', w: .28, f: M, s: 9.5 }, { h: 'Role', w: .39 }], tr.concat([['GUARD', '121.500/243.000', 'emergency']]));
+    head(cal ? 'Frequencies - transit' : 'Frequencies'); table([{ h: 'Station', w: .33 }, { h: 'Frequency', w: .28, f: M, s: 9.5 }, { h: 'Role', w: .39 }], tr.concat([['GUARD', '121.500', 'emergency']]));
     head('Emergencies'); table([{ h: 'Case', w: .2 }, { h: 'Action', w: .8 }], [['Emergency', freeTactical() ? 'KNOCK IT OFF, squawk 7700, follow ATC' : 'MAYDAY / PAN PAN, squawk 7700, follow ATC'], ['Lost comms', 'squawk 7600, continue as filed'], ['Weather', 'below minima: return to base']], { s: 9.5, hdr: false });
     // part 2 – the mission
     if (cal) { page('Part 2 - Calibration'); head(`Calibration - ${ap(cal.ad) ? cal.ad + ' ' + (ap(cal.ad).name || '') : cal.ad}`);
@@ -5322,7 +5345,7 @@ document.addEventListener('click', e => { const t = e.target.closest('[data-kind
   if (t.dataset.kindreset) { S.kind = ''; FADD = false; FPICK = ''; save(); renderAll(true); return; }
   const F = FREE();
   if (t.dataset.fmis) { if (F.mis !== t.dataset.fmis) { F.mis = t.dataset.fmis; F.sub = ''; F.flights = []; F.areas = null; S.fpl = null; F.built = 0; S.t = null; } save(); renderPanel(); return; }
-  if (t.dataset.fstep) { F.step = +t.dataset.fstep; FADD = false; FPICK = ''; if (F.step >= 3) { freePrep(); if (F.step === 4) freeNavAuto(); } save(); renderAll(true); $('#panel').scrollTop = 0; return; }
+  if (t.dataset.fstep) { F.step = +t.dataset.fstep; FADD = false; FPICK = ''; FPROPOPEN = null; if (F.step >= 3) { freePrep(); if (F.step === 4) freeNavAuto(); } save(); renderAll(true); $('#panel').scrollTop = 0; return; }
   if (t.dataset.fdel) { F.flights = F.flights.filter(x => x.id !== t.dataset.fdel); F.built = 0; save(); renderPanel(); return; }
   if (t.id === 'fadd') { F.flights.push(freeNewFlight()); F.built = 0; save(); renderPanel(); return; }
   if (t.id === 'fregen') { F.built = 0; freeBuild(); renderAll(true); drawNav(); return; }
@@ -5429,14 +5452,15 @@ document.addEventListener('keydown', e => { if (e.key !== 'Enter' || !(e.target.
 function copyTxt(txt, ok) { const old = () => { try { const ta = document.createElement('textarea'); ta.value = txt; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-9999px;top:0'; document.body.appendChild(ta); ta.select(); const r = document.execCommand('copy'); ta.remove(); return r; } catch (e) { return false; } };
   const done = r => toast(r ? ok : 'Copia non riuscita: seleziona il testo del piano e copialo con Ctrl+C');
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(() => done(true), () => done(old())); else done(old()); }
-document.addEventListener('click', e => { const t = e.target.closest('[data-fplsel],[data-fplcopy],[data-fplreset],#fpldl,#fplresetall'); if (!t || !FT()) return; const FL = FT().flights; // also the generic plans (no participants)
+document.addEventListener('click', e => { const t = e.target.closest('[data-fplsel],[data-fplcopy],[data-fplcopyc],[data-fplreset],#fpldl,#fplresetall'); if (!t || !FT()) return; const FL = FT().flights; // also the generic plans (no participants)
   if (t.dataset.fplsel) { S.fplSel = S.fplSel === t.dataset.fplsel ? null : t.dataset.fplsel; save(); renderPanel(); drawMap(); return; }
   if (t.dataset.fplcopy) { const f = FL.find(x => x.id === t.dataset.fplcopy); if (!f) return; copyTxt(fplBuild(f).icaoTxt, 'Piano di volo copiato'); return; }
+  if (t.dataset.fplcopyc) { const f = FL.find(x => x.id === t.dataset.fplcopyc); if (!f) return; copyTxt(fplBuild(f).icaoTxtC, 'Piano con le coordinate copiato'); return; }
   if (t.dataset.fplreset) { const f = FL.find(x => x.id === t.dataset.fplreset), M = f && fplMan(f); if (M) FPLK.forEach(k => delete M[k]); save(); renderPanel(); drawMap(); toast('Campi proposti ripristinati (la rotta resta)'); return; }
   if (t.id === 'fplresetall') { Object.values(fplStore().man).forEach(M => FPLK.forEach(k => delete M[k])); save(); renderPanel(); drawMap(); toast('Campi proposti ripristinati'); return; }
   if (t.id === 'fpldl') download(`${fileBase() || 'event'}_flight_plans.txt`, new Blob([fplTextFile()], { type: 'text/plain' })); });
 document.addEventListener('input', e => { const d = e.target.dataset && e.target.dataset.fpl; if (!d) return; const [id, k] = d.split(':'); fplSet(id, k, e.target.value); fplRefresh(id); });
-document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.fploff) { const T0 = FT(), f = T0 && T0.flights.find(x => x.id === e.target.dataset.fploff); if (f) { routeOf(f); const M = fplMan(f); if (e.target.checked) delete M.noFpl; else M.noFpl = true; save(); renderPanel(); } return; } if (e.target.dataset && e.target.dataset.fplaj) { const [id, v] = e.target.dataset.fplaj.split('|'), T0 = FT(), f = T0 && T0.flights.find(x => x.id === id); if (f) { routeOf(f); fplMan(f).areaJoin = v === '1'; save(); renderPanel(); drawMap(); } return; } if (e.target.dataset && e.target.dataset.fplnodct) { const T0 = FT(), f = T0 && T0.flights.find(x => x.id === e.target.dataset.fplnodct); if (f) { routeOf(f); fplMan(f).noDct = e.target.checked; save(); renderPanel(); } return; } if (e.target.id === 'fploat') { fplStore().icao = e.target.checked; save(); renderPanel(); return; } if (e.target.id === 'navon') { S.navOn = e.target.checked; save(); renderMapTools(); drawNav(); return; } if (e.target.dataset && e.target.dataset.navl) { navLay()[e.target.dataset.navl] = e.target.checked ? 1 : 0; if (e.target.dataset.navl === 'awy') S.navAwyMan = true; save(); drawNav(); return; }
+document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.fplplc) { const T0 = FT(), f = T0 && T0.flights.find(x => x.id === e.target.dataset.fplplc); if (f) { routeOf(f); const M = fplMan(f); if (e.target.checked) M.plCoord = true; else delete M.plCoord; save(); renderPanel(); } return; } if (e.target.dataset && e.target.dataset.fploff) { const T0 = FT(), f = T0 && T0.flights.find(x => x.id === e.target.dataset.fploff); if (f) { routeOf(f); const M = fplMan(f); if (e.target.checked) delete M.noFpl; else M.noFpl = true; save(); renderPanel(); } return; } if (e.target.dataset && e.target.dataset.fplaj) { const [id, v] = e.target.dataset.fplaj.split('|'), T0 = FT(), f = T0 && T0.flights.find(x => x.id === id); if (f) { routeOf(f); fplMan(f).areaJoin = v === '1'; save(); renderPanel(); drawMap(); } return; } if (e.target.dataset && e.target.dataset.fplnodct) { const T0 = FT(), f = T0 && T0.flights.find(x => x.id === e.target.dataset.fplnodct); if (f) { routeOf(f); fplMan(f).noDct = e.target.checked; save(); renderPanel(); } return; } if (e.target.id === 'fploat') { fplStore().icao = e.target.checked; save(); renderPanel(); return; } if (e.target.id === 'navon') { S.navOn = e.target.checked; save(); renderMapTools(); drawNav(); return; } if (e.target.dataset && e.target.dataset.navl) { navLay()[e.target.dataset.navl] = e.target.checked ? 1 : 0; if (e.target.dataset.navl === 'awy') S.navAwyMan = true; save(); drawNav(); return; }
   if (e.target.dataset && e.target.dataset.fpl) { renderPanel(); drawMap(); } });
 document.addEventListener('input', e => { if (e.target.id === 'fblue' || e.target.id === 'fred') facEdit(e.target); if (e.target.id === 'zfq') { ZF.q = e.target.value; zfApply(); zfMapLater(); } if (e.target.id === 'zlvlo' || e.target.id === 'zlvhi') lvInput(e.target); });
 document.addEventListener('change', e => {
@@ -6528,11 +6552,11 @@ async function buildMasterplanPdf(tocPages, assets, mapPng, jsel) {
       h6('PR 11-line report'); table([{ h: 'Line', w: .07 }, { h: 'Item', w: .3 }, { h: 'Data', w: .63 }], prElevenLine(c).map(([a, b, d]) => [{ t: a, bold: true }, b, d]), { size: 8 });
       h1(`CSARTF briefing – information ${c.info}`); bullets(T.brief);
       h6('OSC – recovery brief to the helicopters'); table([{ h: 'Item', w: .3 }, { h: 'Data', w: .7 }], prOscBrief(c).map(([a, b]) => [{ t: a, bold: true }, b]), { size: 8 });
-      h6('SPINS – authentication'); table([{ h: 'Item', w: .3 }, { h: 'Value', w: .7 }], [['Word / letter / number / color', `${c.auth.wod} / ${c.auth.lod} / ${c.auth.nod} / ${c.auth.cod}`], ['Challenge / password', `${c.auth.challenge} / ${c.auth.password}`], ['Duress word', c.auth.duress], ['SARNEG', `${c.auth.sarneg}  (${[...c.auth.sarneg].map((ch, i) => ch + '=' + i).join(' ')})`], ['SARDOT', `${c.sardot.name} ${prLoc(c.sardot.pos)}`], ['CSAR frequencies', 'CSAR A / CSAR B – from the database; GUARD 243.000']].map(([a, b]) => [{ t: a, bold: true }, b]), { size: 8 });
+      h6('SPINS – authentication'); table([{ h: 'Item', w: .3 }, { h: 'Value', w: .7 }], [['Word / letter / number / color', `${c.auth.wod} / ${c.auth.lod} / ${c.auth.nod} / ${c.auth.cod}`], ['Challenge / password', `${c.auth.challenge} / ${c.auth.password}`], ['Duress word', c.auth.duress], ['SARNEG', `${c.auth.sarneg}  (${[...c.auth.sarneg].map((ch, i) => ch + '=' + i).join(' ')})`], ['SARDOT', `${c.sardot.name} ${prLoc(c.sardot.pos)}`], ['CSAR frequencies', 'CSAR A / CSAR B – from the database; GUARD 121.500']].map(([a, b]) => [{ t: a, bold: true }, b]), { size: 8 });
       h6('Code words'); table([{ h: 'Event', w: .5 }, { h: 'Code word', w: .5 }], Object.entries(c.codes).map(([a, b]) => [a, { t: b, bold: true }]), { size: 8 });
       newPage(); h1(`Isolated personnel card – ${c.cs}`);
       para('Give this page only to the player acting as the isolated personnel. Do not transmit coordinates in the clear: use the SARDOT or the SARNEG.', { font: F.ital });
-      table([{ h: 'Item', w: .3 }, { h: 'Value', w: .7 }], [['Your callsign / aircraft', `${c.cs} / ${c.type} (${c.pob} POB)`], ['Your position', prLoc(c.surv)], ['From the SARDOT', `${c.sardot.name} ${magHdg(bearing(c.sardot.pos, c.surv))} / ${(dist(c.sardot.pos, c.surv) / 1.852).toFixed(1)} NM`], ['Position in SARNEG', sarneg(c.auth.sarneg, c.surv)], ['Condition', c.inj], ['Nearest LZ', prLoc(c.lz)], ['Authentication', `word ${c.auth.wod}, letter ${c.auth.lod}, number ${c.auth.nod}, color ${c.auth.cod}; challenge ${c.auth.challenge} → password ${c.auth.password}; duress word ${c.auth.duress}`], ['Radio', 'MAYDAY on GUARD 243.000, then listen on CSAR A'], ['Signals', 'Smoke or flare only on request of the rescue forces']].map(([a, b]) => [{ t: a, bold: true }, b]), { size: 8.5 });
+      table([{ h: 'Item', w: .3 }, { h: 'Value', w: .7 }], [['Your callsign / aircraft', `${c.cs} / ${c.type} (${c.pob} POB)`], ['Your position', prLoc(c.surv)], ['From the SARDOT', `${c.sardot.name} ${magHdg(bearing(c.sardot.pos, c.surv))} / ${(dist(c.sardot.pos, c.surv) / 1.852).toFixed(1)} NM`], ['Position in SARNEG', sarneg(c.auth.sarneg, c.surv)], ['Condition', c.inj], ['Nearest LZ', prLoc(c.lz)], ['Authentication', `word ${c.auth.wod}, letter ${c.auth.lod}, number ${c.auth.nod}, color ${c.auth.cod}; challenge ${c.auth.challenge} → password ${c.auth.password}; duress word ${c.auth.duress}`], ['Radio', 'MAYDAY on GUARD 121.500, then listen on CSAR A'], ['Signals', 'Smoke or flare only on request of the rescue forces']].map(([a, b]) => [{ t: a, bold: true }, b]), { size: 8.5 });
       h6('Your MAYDAY call'); para(T.mayday[0]);
     }
     for (const m of jsel.med) {
