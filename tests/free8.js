@@ -37,7 +37,7 @@ const p1=k1.txt.slice(0,i2); if(!/FLIGHT PLAN|Flight plan/i.test(p1)||!/LIRR_MIL
 if(/continued/.test(p1)) fail.push('part 1 spills onto a second page');
 const tp=await page.evaluate(()=>{ const t=[]; return t; });
 for(const fq of ['118.050','123.225','123.175','120.405','124.355','118.355']){ const n=(k1.txt.match(new RegExp(fq.replace('.','\\.'),'g'))||[]).length; if(n!==1) fail.push(`frequency ${fq} written ${n} times`); }
-if(k1.pages>6) fail.push('kneeboard pages '+k1.pages); if(k1.min<9) fail.push('text under 9 pt');
+if(k1.pages>7) /* v1.61: + route map page */ fail.push('kneeboard pages '+k1.pages); if(k1.min<9) fail.push('text under 9 pt');
 if(!/Suggested route only/.test(k1.txt)) fail.push('basic-aid note missing in the kneeboard');
 // same route as GAT: civil units
 await page.evaluate(()=>{ const f=APP.S.t.flights[0], R=APP.routeOf(f); R.legs.forEach(l=>{ l.type='IGAT'; }); APP.routeSet(f,()=>{}); });

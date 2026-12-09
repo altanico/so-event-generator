@@ -2,7 +2,7 @@
 
 ## Next build
 
-- [ ] **Map in the kneeboard (staff 9 Dec).** For each flight, one A5 portrait page "Route map" after the nav log: `renderMap()` in portrait (about 840 × 1190 px), framed on that flight's departure / route / arrival and its work areas, in the map style chosen by the user (place names if the switch is on), with the numbered route points matching the nav log, the areas and the north / scale indication; route of the other flights not drawn. Readable in the sim (labels ≥ 9 pt at A5). Test: the kneeboard has one page more per flight with an image, nothing past the page edge.
+(empty)
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
@@ -45,6 +45,11 @@ Waiting for the data: the staff looks for the list of the Italian HEMS bases and
   - Route editor in the flight plan card: a list of the route points (symbol, name, type, coordinates, airway to the next point) with ▲ ▼ ✕ per row and a search box "Aggiungi punto" (type RIS… -> RISOM, VRP code / name, coordinates 4530N01230E); map and list stay in sync. On the map: click a navigation point -> popup "Aggiungi alla rotta" / "Sostituisci il punto n"; drag and insert on a leg stay; the route text (field 15) rebuilt from the list.
   - Symbols: ICAO Annex 4 standard (staff 21 Nov: no AIP GEN 2.3 legend needed).
   - Done as: map button "🧭 Navigazione ▾" opens the panel (master switch, 12 switches with their symbol: VOR / VOR-DME, VORTAC, TACAN / DME, NDB, en-route fixes, terminal fixes (off by default), FRA points, VRP, military points, military gates, lower airways, point names), counter of visible points / points appearing on zoom; choice saved in S.navL. ICAO Annex 4 SVG symbols (L.divIcon), names as labels from zoom 8 (navaids) / 9; tooltip with type, frequency, coordinates. With a flight plan open, click on a point -> popup "Aggiungi alla rotta di <cs>" (before the arrival point) or "Sostituisci il punto n". Route editor in the card: table of the points (symbol, name, type, coordinates, via) with ▲ ▼ ✕, search box "Aggiungi punto" (ident prefix, VRP / gate name, coordinates 4530N01230E / 453012N0123045E / 45.5 12.3; Enter adds the first result) and "Posizione". PDF / slide maps do not draw navigation points, so nothing to change there.
+
+## v1.61 build (9 Dec 2026) – done
+
+- [x] **Map in the kneeboard (staff 9 Dec).** For each flight, one A5 portrait page "Route map" after the nav log: `renderMap()` in portrait (about 840 × 1190 px), framed on that flight's departure / route / arrival and its work areas, in the map style chosen by the user (place names if the switch is on), with the numbered route points matching the nav log, the areas and the north / scale indication; route of the other flights not drawn. Readable in the sim (labels ≥ 9 pt at A5). Test: the kneeboard has one page more per flight with an image, nothing past the page edge.
+- Done as: kneeboard page "Part 1 - Route map" at the end of Part 1 (after nav log, frequencies, emergencies) for each flight with a route: `renderMap('brief', { rt: f.id, dpr: 2, w: 540 })` – only that flight's route, framed on its route and the mission areas, logical 540 px wide so the 13 px labels print ≥ 9 pt, drawn at 2× for sharpness; place names 13 px on it. Zoom on the work area: not now (staff 9 Dec, "per ora solo la mappa globale"). Tests: mapimg.js extended; free8.js (one page more).
 
 ## v1.60 build (9 Dec 2026) – done
 

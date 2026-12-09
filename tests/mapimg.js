@@ -22,5 +22,9 @@ const r=await page.evaluate(async()=>{ APP.onMapClick([46.44,12.39]); APP.freeBu
   return { blue, corners:[corner(40,40),corner(1340,40),corner(40,840),corner(1340,840)], url:url.length, st:APP.S.mapStyle }; });
 console.log(JSON.stringify(r));
 if(r.err) fail.push(r.err); else { if(r.blue<300) fail.push('route not drawn '+r.blue); if(r.corners.some(x=>x>0.5)) fail.push('white corner (relief missing) '+r.corners); }
+// kneeboard: one route-map page per flight (staff 9 Dec)
+const kb=await page.evaluate(async()=>{ const P=PDFLib.PDFPage.prototype, o=P.drawImage; let n=0, over=0; P.drawImage=function(im,op){ n++; if(op.x<0||op.x+op.width>this.getWidth()+0.5||op.y<0) over++; return o.call(this,im,op); };
+  try { const pdf=await APP.kneeboardPdf(); return { n, over, pages:pdf.getPageCount() }; } finally { P.drawImage=o; } });
+if(kb.n!==1||kb.over) fail.push('kneeboard map '+JSON.stringify(kb));
 if(errs.length) fail.push(...errs);
 console.log(fail.length?'"err": '+fail.join(' | '):'checks ok'); console.log(errs.join('\n')||'no errors'); await b.close();})();

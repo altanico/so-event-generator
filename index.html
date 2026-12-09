@@ -5308,6 +5308,9 @@ async function kneeboardPdf() { const { PDFDocument, rgb, StandardFonts } = PDFL
     if (cal && calRows.length) tr.push([`${cal.ad} APP / TWR / GCA`, '-', 'see part 2']);
     head(cal ? 'Frequencies - transit' : 'Frequencies'); table([{ h: 'Station', w: .33 }, { h: 'Frequency', w: .28, f: M, s: 9.5 }, { h: 'Role', w: .39 }], tr.concat([['GUARD', '121.500', 'emergency']]));
     head('Emergencies'); table([{ h: 'Case', w: .2 }, { h: 'Action', w: .8 }], [['Emergency', freeTactical() ? 'KNOCK IT OFF, squawk 7700, follow ATC' : 'MAYDAY / PAN PAN, squawk 7700, follow ATC'], ['Lost comms', 'squawk 7600, continue as filed'], ['Weather', 'below minima: return to base']], { s: 9.5, hdr: false });
+    { /* route map of this flight (staff 9 Dec): one A5 page, points numbered as in the nav log */ const mw = CW, mh = PH - TOP - BOT - 26; let im = null;
+      try { const u = (p.legs || []).length ? await renderMap('brief', { light: true, w: 540, h: Math.round(540 * mh / mw), dpr: 2, rt: f.id, minPad: 0.08 }) : null; if (u) im = await pdf.embedPng(dataUrlBytes(u)); } catch (e) { im = null; }
+      if (im) { page('Part 1 - Route map'); head('Route map'); pg.drawImage(im, { x: ML, y: PH - y - (mh - 4), width: mw, height: mh - 4 }); } }
     // part 2 – the mission
     if (cal) { page('Part 2 - Calibration'); head(`Calibration - ${ap(cal.ad) ? cal.ad + ' ' + (ap(cal.ad).name || '') : cal.ad}`);
       table([{ h: '#', w: .08 }, { h: 'Check', w: .42 }, { h: 'Details', w: .5 }], cal.checks.map((c, i) => [String(i + 1), c.title, c.k === 'CNAV' ? c.data[1][1] : `RWY ${c.rwy || 'TBC'}, final ${c.fin} NM`]), { s: 10 });
@@ -5698,14 +5701,16 @@ function loadImg(src, ms = 5000) {
 // routes of the flights for the image maps: departure → points → arrival (also with the ICAO plan switched off)
 function mapRoutes() { const T = S && S.t; if (!T || !T.flights) return []; const out = [];
   T.flights.forEach(f => { let R; try { const M = fplMan(f); R = M && M.route; } catch (e) { return; } if (!R || !R.pts || !R.pts.length) return; let ends; try { ends = routeEnds(f); } catch (e) { ends = []; }
-    const pts = R.pts.filter(p => p && p.pos); if (!pts.length) return; out.push({ cs: f.cs, pts, line: [ends[0], ...pts.map(p => p.pos), ends[1]].filter(Boolean) }); });
+    const pts = R.pts.filter(p => p && p.pos); if (!pts.length) return; out.push({ id: f.id, cs: f.cs, pts, line: [ends[0], ...pts.map(p => p.pos), ends[1]].filter(Boolean) }); });
   return out; }
 async function renderMap(mode, opt = {}) {
   const LT = !!opt.light, LM = {"#0d1626": "#D9E4F5", "#1c2a40": "#FBFCFE", "#33476a": "#9DB0D0", "#1f2d47": "rgba(13,44,153,.10)", "#4b5d7a": "#7A88A6", "#bfdbfe": "#1D4ED8", "#fecaca": "#B91C1C", "#e5e7eb": "#334155", "#bae6fd": "#0369A1", "#fde68a": "#92400E", "#facc15": "#CA8A04", "#38bdf8": "#0284C7", "#fbbf24": "#D97706", "rgba(255,255,255,.6)": "rgba(0,0,0,.55)", "#60a5fa": "#2563EB", "#f87171": "#DC2626", "rgba(251,191,36,.5)": "rgba(217,119,6,.5)"}, K2 = x => (LT && LM[x]) || x;
   const W = opt.w || 1280, H = opt.h || 800, g = geom();
   // collect points for bounds
   let pts = [];
-  if (opt.focus && opt.focus.length) pts = opt.focus;
+  const RT = opt.rt ? mapRoutes().filter(r => r.id === opt.rt) : null; // kneeboard: one flight (staff 9 Dec)
+  if (RT) { pts = RT.flatMap(r => r.line); RES().concat(CUS().filter(z => z.free)).forEach(z => z.poly && pts.push(...z.poly)); }
+  else if (opt.focus && opt.focus.length) pts = opt.focus;
   else {
     S.blueBases.forEach(i => ap(i) && pts.push(ap(i))); RB().forEach(i => ap(i) && pts.push(ap(i))); RES().forEach(z => pts.push(...z.poly));
     if (mode === 'generic') S.zones.forEach(z => { pts.push(dest(z.center, 0, z.r), dest(z.center, 180, z.r), dest(z.center, 90, z.r), dest(z.center, 270, z.r)); });
@@ -5726,7 +5731,7 @@ async function renderMap(mode, opt = {}) {
   const unP = (x, y) => { const sc = 256 * 2 ** z, X = (x + ox) / sc, Y = (y + oy) / sc; return [Math.atan(Math.sinh(Math.PI * (1 - 2 * Y))) * 180 / Math.PI, X * 360 - 180]; };
   const [vLa1, vLo0] = unP(0, 0), [vLa0, vLo1] = unP(W, H); // what the canvas shows: relief and graticule over the whole image (staff 9 Dec)
   const kmPx = lat => 1000 / (156543.03392 * Math.cos(rad(lat)) / 2 ** z);
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+  const DPR = opt.dpr || 1, cv = document.createElement('canvas'); cv.width = W * DPR; cv.height = H * DPR; const c = cv.getContext('2d'); if (DPR !== 1) c.scale(DPR, DPR); // dpr: sharp image at a small logical size (kneeboard)
   const MS = mapStyle(), dark = MS === 'dark' && LT, LS = LAND_ST[MS] || LAND_ST.clean;
   c.fillStyle = dark ? LS.sea : K2('#0d1626'); c.fillRect(0, 0, W, H);
   const tiles = !!(LAND && LAND.length);
@@ -5760,7 +5765,7 @@ async function renderMap(mode, opt = {}) {
     const occ = q => { const [x, y] = P(q); boxes.push([x - 14, y - 20, x + 170, y + 14]); };
     S.blueBases.concat(RB()).forEach(i => ap(i) && occ(ap(i))); if (S.t && mode !== 'generic') { S.t.objectives.forEach(o => occ(o.pos)); S.t.threats.forEach(t => occ(t.pos)); }
     if (mode !== 'generic') mapRoutes().forEach(r => r.pts.forEach(q => occ(q.pos))); CUS().filter(z => z.free && z.poly).forEach(z => occ(z.ctr || centroid(z.poly)));
-    for (const p of PLACES || []) { if (p.pop < mp) break; const [x, y] = P(p.pos); if (x < 0 || y < 0 || x > W || y > H) continue; const big = p.pop >= 100000, fs = big ? 15 : 12;
+    for (const p of PLACES || []) { if (p.pop < mp) break; const [x, y] = P(p.pos); if (x < 0 || y < 0 || x > W || y > H) continue; const big = p.pop >= 100000, fs = big ? 15 : opt.dpr ? 13 : 12;
       c.font = `${big ? 'bold ' : ''}${fs}px ${LT ? 'Poppins, Arial' : 'Arial'}`; const w = c.measureText(p.n).width + 10, b = [x - 4, y - fs, x + w, y + 5];
       if (boxes.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) continue; boxes.push(b);
       c.beginPath(); c.arc(x, y, 2.6, 0, 7); c.fillStyle = LT ? '#475569' : '#cbd5e1'; c.fill(); c.lineWidth = 3; c.strokeStyle = LT ? 'rgba(255,255,255,.9)' : 'rgba(0,0,0,.7)'; c.strokeText(p.n, x + 5, y + 4); c.fillText(p.n, x + 5, y + 4);
@@ -5834,7 +5839,7 @@ async function renderMap(mode, opt = {}) {
     if (!S.t) [...J.cps, ...J.ips].forEach(q => { dot(q.pos, '#0ea5e9', 6); const [a, b] = P(q.pos); label((J.cps.includes(q) ? 'CP ' : q.heli ? '' : 'IP ') + q.name, a + 9, b + 4, K2('#bae6fd'), 15); }); }
   else if (!S.t && S.cas && REL().cas && mode === 'generic') S.cas.jtacs.forEach(J => [...J.cps, ...J.ips].forEach(q => { dot(q.pos, '#0ea5e9', 6); const [a, b] = P(q.pos); label((J.cps.includes(q) ? 'CP ' : q.heli ? '' : 'IP ') + q.name, a + 9, b + 4, K2('#bae6fd'), 15); }));
   if (bullShown() && !opt.jtac && !opt.aib && !opt.sar && !opt.pr && !(S.t && mode !== 'generic' && S.t.airspace.some(a => a.type === 'BULLSEYE'))) { const bp = bullPos(); circle(bp, 18.52, K2('#fbbf24'), null); circle(bp, 37.04, K2('rgba(251,191,36,.5)'), null); const [x, y] = P(bp); label('◎ ' + S.meta.bullseye, x + 6, y + 16, K2('#fde68a'), 16); }
-  if (mode !== 'generic' && !opt.focus) mapRoutes().forEach((r, k, A) => { // the flight-plan route of each flight (staff 9 Dec)
+  if (mode !== 'generic' && (!opt.focus || RT)) (RT || mapRoutes()).forEach((r, k, A) => { // the flight-plan route of each flight (staff 9 Dec)
     line(r.line, '#ffffff', 6); line(r.line, '#1d4ed8', 3, r.areaOnly ? [10, 6] : null);
     r.pts.forEach((q, i) => { const [x, y] = P(q.pos); c.beginPath(); c.arc(x, y, 9, 0, 7); c.fillStyle = q.area ? '#7c3aed' : '#0f172a'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke();
       c.font = 'bold 10px Arial'; c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText(String(i + 1), x, y + 3.5); c.textAlign = 'left'; if (!q.area || (A.length > 1 && i === 0)) label((A.length > 1 && i === 0 ? r.cs + ' · ' : '') + (q.area ? '' : q.name), x + 12, y + 5, LT ? '#0f172a' : '#e2e8f0', 13); }); }); /* the area has its own label */
