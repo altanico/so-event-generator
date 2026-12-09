@@ -3771,7 +3771,7 @@ const zfMatch = (z, res) => { const q = zfNorm(ZF.q);
 function zfList(near) { const L0 = ZF.all ? LIB().filter(z => z.type !== 'COR') : near.concat(CUS().filter(c => !near.includes(c))), c = theatre().red.center;
   const k = { dist: z => dist(c, centroid(z.poly)), name: z => z.name.toLowerCase(), type: z => (z.custom ? 'ZZ' : z.type) + ' ' + z.name.toLowerCase(), lo: z => zLo(z.lower) };
   const f = k[ZF.sort] || k.dist; return L0.slice().sort((a, b) => { const x = f(a), y = f(b); return x < y ? -1 : x > y ? 1 : 0; }); }
-function mapZones() { const res = new Set(S.reserved || []), near = nearZones(); return zfList(near).filter(z => !z.custom && z.type !== 'COR' && (res.has(z.id) || zfMatch(z, res))); }
+function mapZones() { const res = new Set(S.reserved || []), near = nearZones(); return zfList(near).filter(z => z.type !== 'COR' && (z.custom ? !z.free : (res.has(z.id) || zfMatch(z, res)))); } // event custom areas (polygon / circle) always drawn (staff 9 Dec)
 let zfTimer = null; const zfMapLater = () => { clearTimeout(zfTimer); zfTimer = setTimeout(() => drawMap(), 250); };
 function zfFit() { if (!MAP || !ZF.all) return; const pts = mapZones().flatMap(z => z.poly); if (pts.length) MAP.fitBounds(L.latLngBounds(pts).pad(0.05)); }
 function zfApply() { const res = new Set(S.reserved || []); let n = 0, m = 0;

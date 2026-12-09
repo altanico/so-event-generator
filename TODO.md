@@ -46,6 +46,10 @@ Waiting for the data: the staff looks for the list of the Italian HEMS bases and
   - Symbols: ICAO Annex 4 standard (staff 21 Nov: no AIP GEN 2.3 legend needed).
   - Done as: map button "🧭 Navigazione ▾" opens the panel (master switch, 12 switches with their symbol: VOR / VOR-DME, VORTAC, TACAN / DME, NDB, en-route fixes, terminal fixes (off by default), FRA points, VRP, military points, military gates, lower airways, point names), counter of visible points / points appearing on zoom; choice saved in S.navL. ICAO Annex 4 SVG symbols (L.divIcon), names as labels from zoom 8 (navaids) / 9; tooltip with type, frequency, coordinates. With a flight plan open, click on a point -> popup "Aggiungi alla rotta di <cs>" (before the arrival point) or "Sostituisci il punto n". Route editor in the card: table of the points (symbol, name, type, coordinates, via) with ▲ ▼ ✕, search box "Aggiungi punto" (ident prefix, VRP / gate name, coordinates 4530N01230E / 453012N0123045E / 45.5 12.3; Enter adds the first result) and "Posizione". PDF / slide maps do not draw navigation points, so nothing to change there.
 
+## v1.62.1 fix (9 Dec 2026) – done
+
+- [x] **Event custom areas not drawn on the map (staff 9 Dec: "il cerchio NON viene disegnato").** `mapZones()` left out every custom area since v1.12.2 (polygons too): now the event custom areas are always drawn (the simple-mission ones keep their own drawing). Test: areacoord.js checks the drawn circle.
+
 ## v1.62 build (9 Dec 2026) – done
 
 - [x] **Area coordinates in the "Area" table (staff 9 Dec).** Kneeboard, mission pack, decks / PDF briefing and public page (custom NOTAM areas only there): a "Coordinates" line / column for every area of the mission. Circle (custom DZ / LZ): "Circle radius 2.0 NM centred 462624N 0122312E". Polygon with up to 8 vertices: the vertices in order, ICAO degrees-minutes-seconds (462624N 0122312E – …). Bigger polygons (published areas drawn with arcs): centre + "lateral limits as published (AIP ENR 5.x / SUP)". Same format as the NOTAM text of the custom area. Test: custom DZ → centre and radius in the kneeboard and the pack; polygon area → vertices.

@@ -18,9 +18,12 @@ if(!/Circle radius 2\.0 NM centred/.test(k.c)||!k.txt.includes(k.ll)) fail.push(
 const pz=await page.evaluate(()=>{ const sq={ poly:[[45,12],[45,12.5],[45.3,12.5],[45.3,12]] }, big={ poly:Array.from({length:30},(_,i)=>[45+Math.cos(i/5),12+Math.sin(i/5)]) }; return [APP.areaCoordTxt(sq), APP.areaCoordTxt(big)]; });
 if(pz[0].split(' - ').length!==4||!/as published/.test(pz[1])) fail.push('polygon coordinates '+pz);
 // event: circle custom area → radius input, NOTAM "WI RADIUS … CENTRED ON"
-await page.evaluate(()=>{ APP.S=APP.newScenario(); APP.renderAll(); });
+await page.evaluate(()=>{ APP.S=APP.newScenario(); APP.S.kind='official'; APP.S.meta.theatre='NE'; APP.renderAll(); });
 const ev=await page.evaluate(()=>{ const c=APP.cusAdd(APP.cusMake('circle', [[45.9,12.9],[45.95,12.95],[45.9,13.0]], { ctr:[45.92,12.95], r:5 })); APP.renderAll(); const L=APP.notamList(); return { notam:L.map(x=>x.text).join('\n'), name:c.name }; });
 if(!/WI RADIUS 5NM CENTRED ON/.test(ev.notam)) fail.push('event circle NOTAM '+ev.notam.slice(0,300));
-const btn=await page.evaluate(()=>!!document.querySelector('#cuscirc')||'no'); 
+// the event custom circle is drawn on the map (staff 9 Dec: "il cerchio NON viene disegnato")
+const dr=await page.evaluate(()=>{ const P=[]; const o=L.polygon; L.polygon=(a,op)=>{ P.push(a); return o(a,op); }; try { APP.renderAll(); } finally { L.polygon=o; } const c=APP.S.custom[APP.S.custom.length-1]; return P.some(a=>a.length===c.poly.length&&a[0][0]===c.poly[0][0]); });
+if(!dr) fail.push('event custom circle not drawn '+JSON.stringify(await page.evaluate(()=>({kind:APP.S.kind, n:APP.S.custom.length, res:APP.S.reserved}))));
+
 if(errs.length) fail.push(...errs);
 console.log(fail.length?'"err": '+fail.join(' | '):'checks ok'); console.log(errs.join('\n')||'no errors'); await b.close();})();
