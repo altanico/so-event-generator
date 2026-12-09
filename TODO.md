@@ -2,7 +2,7 @@
 
 ## Next build
 
-(empty)
+- [ ] **Downloaded mission map (simple mission "Mappa della missione", and every `renderMap()` image) (staff 9 Dec).** (a) The flight-plan route is not drawn and not in the bounds: draw the route of each flight (line, numbered points with names, area points; also when the ICAO plan is switched off) and frame departure / route / areas. (b) The relief stops at the edge of the mission bounds (white band to the east): the DEM tiles are chosen from the padded mission box, not from the whole canvas → take them from the visible extent (inverse mercator of the canvas corners); same for the graticule. (c) Land below sea level (Venetian lagoon reclaimed land, h < 0) is transparent → white patches: draw it with the lowest tint. (d) Place names: fewer on the downloaded maps (stricter population by scale, no label over the mission symbols / route labels). Test: the PNG of a simple airdrop mission has route pixels along the legs and relief at the four corners.
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
