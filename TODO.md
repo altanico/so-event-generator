@@ -2,7 +2,7 @@
 
 ## Next build
 
-(empty)
+- [ ] **Map in the kneeboard (staff 9 Dec).** For each flight, one A5 portrait page "Route map" after the nav log: `renderMap()` in portrait (about 840 × 1190 px), framed on that flight's departure / route / arrival and its work areas, in the map style chosen by the user (place names if the switch is on), with the numbered route points matching the nav log, the areas and the north / scale indication; route of the other flights not drawn. Readable in the sim (labels ≥ 9 pt at A5). Test: the kneeboard has one page more per flight with an image, nothing past the page edge.
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
