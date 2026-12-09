@@ -2,7 +2,7 @@
 
 ## Next build
 
-- [ ] **Area coordinates in the "Area" table (staff 9 Dec).** Kneeboard, mission pack, decks / PDF briefing and public page (custom NOTAM areas only there): a "Coordinates" line / column for every area of the mission. Circle (custom DZ / LZ): "Circle radius 2.0 NM centred 462624N 0122312E". Polygon with up to 8 vertices: the vertices in order, ICAO degrees-minutes-seconds (462624N 0122312E – …). Bigger polygons (published areas drawn with arcs): centre + "lateral limits as published (AIP ENR 5.x / SUP)". Same format as the NOTAM text of the custom area. Test: custom DZ → centre and radius in the kneeboard and the pack; polygon area → vertices.
+(empty)
 
 ## On hold – HEMS mission with real HEMS bases and hospital helipads (staff 22 Nov)
 
@@ -45,6 +45,12 @@ Waiting for the data: the staff looks for the list of the Italian HEMS bases and
   - Route editor in the flight plan card: a list of the route points (symbol, name, type, coordinates, airway to the next point) with ▲ ▼ ✕ per row and a search box "Aggiungi punto" (type RIS… -> RISOM, VRP code / name, coordinates 4530N01230E); map and list stay in sync. On the map: click a navigation point -> popup "Aggiungi alla rotta" / "Sostituisci il punto n"; drag and insert on a leg stay; the route text (field 15) rebuilt from the list.
   - Symbols: ICAO Annex 4 standard (staff 21 Nov: no AIP GEN 2.3 legend needed).
   - Done as: map button "🧭 Navigazione ▾" opens the panel (master switch, 12 switches with their symbol: VOR / VOR-DME, VORTAC, TACAN / DME, NDB, en-route fixes, terminal fixes (off by default), FRA points, VRP, military points, military gates, lower airways, point names), counter of visible points / points appearing on zoom; choice saved in S.navL. ICAO Annex 4 SVG symbols (L.divIcon), names as labels from zoom 8 (navaids) / 9; tooltip with type, frequency, coordinates. With a flight plan open, click on a point -> popup "Aggiungi alla rotta di <cs>" (before the arrival point) or "Sostituisci il punto n". Route editor in the card: table of the points (symbol, name, type, coordinates, via) with ▲ ▼ ✕, search box "Aggiungi punto" (ident prefix, VRP / gate name, coordinates 4530N01230E / 453012N0123045E / 45.5 12.3; Enter adds the first result) and "Posizione". PDF / slide maps do not draw navigation points, so nothing to change there.
+
+## v1.62 build (9 Dec 2026) – done
+
+- [x] **Area coordinates in the "Area" table (staff 9 Dec).** Kneeboard, mission pack, decks / PDF briefing and public page (custom NOTAM areas only there): a "Coordinates" line / column for every area of the mission. Circle (custom DZ / LZ): "Circle radius 2.0 NM centred 462624N 0122312E". Polygon with up to 8 vertices: the vertices in order, ICAO degrees-minutes-seconds (462624N 0122312E – …). Bigger polygons (published areas drawn with arcs): centre + "lateral limits as published (AIP ENR 5.x / SUP)". Same format as the NOTAM text of the custom area. Test: custom DZ → centre and radius in the kneeboard and the pack; polygon area → vertices.
+- [x] **Circle custom areas in events (staff 9 Dec).** Button "Cerchio (centro + raggio)" next to "Disegna sulla mappa" in the event custom areas: click on the centre, radius 5 NM editable (0.2–50), limits as the polygon; NOTAM "WI RADIUS n NM CENTRED ON …".
+- Done as: `areaCoordTxt()` (circle: radius + centre; custom or ≤ 8 vertices: vertices; bigger published: centre + "as published") – kneeboard line under the Area table, decks "Coordinates" column, masterplan / pack "Coordinates / notes", public page "Coordinates" (custom only, others "as published"); event circle: `cus:circle` add mode, `cusMake('circle', circPoly(p, 5), { ctr, r })`, radius input in `cusHtml()`, event NOTAM text with the radius form. Test: areacoord.js.
 
 ## v1.61 build (9 Dec 2026) – done
 
